@@ -70,4 +70,5 @@ public class Reserva {
     public BigDecimal getPrecioDiario() { return precioDiario; }
     public BigDecimal getTotal() { return total; }
     public EstadoReserva getEstado() { return estado; }
+    public void cancelar() { this.estado = EstadoReserva.CANCELADA; }
 }

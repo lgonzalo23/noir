@@ -3,6 +3,7 @@ package com.noir.reservas.controller;
 import java.util.LinkedHashMap;
 import com.noir.reservas.dto.ErrorResponse;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -36,5 +37,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<ErrorResponse> conflicto() {
         return ResponseEntity.status(409).body(new ErrorResponse(409, "Los datos ya están registrados"));
+    }
+
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    ResponseEntity<ErrorResponse> bloqueo() {
+        return ResponseEntity.status(409).body(new ErrorResponse(409,
+                "El recurso está siendo utilizado por otra solicitud; vuelva a intentarlo"));
     }
 }

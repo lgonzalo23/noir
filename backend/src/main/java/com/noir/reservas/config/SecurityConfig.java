@@ -43,9 +43,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/registro", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/reservas/cotizar").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health", "/api/vehiculos", "/api/vehiculos/*",
                                 "/images/vehiculos/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/reservas", "/api/reservas/**").hasRole("CLIENTE")
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthenticationFilter(jwt, usuarios, errors),
                         UsernamePasswordAuthenticationFilter.class)
@@ -62,7 +64,7 @@ public class SecurityConfig {
             throw new IllegalArgumentException("Configurar orígenes CORS explícitos, sin comodines");
         }
         config.setAllowedOrigins(allowed);
-        config.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        config.setAllowedMethods(List.of("GET", "POST", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         config.setAllowCredentials(false);
         config.setMaxAge(3600L);

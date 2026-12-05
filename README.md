@@ -16,7 +16,7 @@ Caso académico del curso Herramientas de Desarrollo.
 
 develop → CI → Pull Request → QA → main → CD
 
-## Backend: catálogo, autenticación y roles
+## Backend: catálogo, autenticación y reservas
 
 Requiere un JDK 21 y conexión a Internet en la primera ejecución para descargar
 Maven y las dependencias. No requiere Maven instalado globalmente. Para ejecutar
@@ -27,7 +27,7 @@ Se utiliza Spring Boot 4.2.0, Spring Web MVC, Spring Data JPA, MySQL Connector,
 Bean Validation, Spring Security, JJWT 0.13.0 y Spring Boot Test. El Maven Wrapper
 oficial 3.3.4 descarga Maven 3.9.11 automáticamente. El frontend continúa independiente.
 No hay Flyway, OAuth2, recuperación de contraseña, refresh tokens, panel administrativo
-ni endpoints para registrar reservas en esta etapa.
+ni alquileres, devoluciones, pagos o multas en esta etapa.
 
 ### Configurar e iniciar MySQL
 
@@ -183,7 +183,7 @@ No se crea un administrador automáticamente en el perfil `test`.
 Configurar orígenes exactos, sin comodines, rutas ni barra final. Para Pages se
 añadiría `https://<usuario>.github.io` (sin `/noir-reservas`); para Azure, el origen
 HTTPS real del frontend. No se habilitan cookies ni credenciales CORS: el cliente
-envía el JWT en `Authorization`. Se admiten GET, POST y OPTIONS y las cabeceras
+envía el JWT en `Authorization`. Se admiten GET, POST, PATCH y OPTIONS y las cabeceras
 Authorization y Content-Type. Las solicitudes preflight se procesan antes de autenticar.
 
 CSRF está desactivado porque la autenticación usa exclusivamente tokens explícitos
@@ -247,6 +247,81 @@ y `EstadoReserva` (`CONFIRMADA`, `CANCELADA`). Precios e importes usan `BigDecim
 y columnas `DECIMAL`; placa y correo tienen restricciones únicas. El campo de
 contraseña almacena exclusivamente hashes BCrypt para usuarios creados por autenticación.
 
+### Reservas
+
+| Petición | Acceso | Resultado |
+|---|---|---|
+| `POST /api/reservas/cotizar` | Público | Disponibilidad, días, tarifa diaria y total; HTTP `200`. |
+| `POST /api/reservas` | JWT con rol `CLIENTE` | Reserva propia en estado `CONFIRMADA`; HTTP `201`. |
+| `GET /api/reservas/mis-reservas` | JWT con rol `CLIENTE` | Historial propio, incluidas canceladas, por ID descendente. |
+| `GET /api/reservas/{id}` | JWT con rol `CLIENTE` | Detalle de una reserva propia; HTTP `200`. |
+| `PATCH /api/reservas/{id}/cancelar` | JWT con rol `CLIENTE` | Cancela una reserva propia confirmada; HTTP `200`. |
+
+Cotización y registro reciben únicamente estos datos de negocio:
+
+```json
+{
+  "vehiculoId": 1,
+  "fechaInicio": "2027-01-10",
+  "fechaFin": "2027-01-13"
+}
+```
+
+El ID debe corresponder a un vehículo activo. Usar fechas actuales o futuras:
+el inicio se compara con el día actual de `America/Lima`, con independencia de
+la zona horaria del equipo. El final debe ser estrictamente posterior al inicio.
+Los periodos son `[inicio, fin)`: del 10 al 13 se cobran tres días; otra reserva
+puede empezar el 13. Solo las reservas `CONFIRMADAS` bloquean disponibilidad:
+
+```text
+inicioExistente < finSolicitado AND finExistente > inicioSolicitado
+```
+
+La tarifa se obtiene de MySQL y el importe se calcula con `BigDecimal`. Valores
+adicionales como `usuarioId`, `precioDiario`, `total` o `estado` no determinan
+el propietario, importe ni estado: se utiliza la identidad JWT y los datos del
+servidor. La tarifa aplicada y el total quedan guardados en la reserva aunque
+cambie el precio del catálogo. La respuesta solo incluye datos de la reserva y
+del vehículo; no expone la entidad usuario ni su hash.
+
+Cotizar no registra ni bloquea un periodo para el cliente. El registro vuelve a
+comprobar fechas, vehículo y disponibilidad dentro de una transacción con
+`READ_COMMITTED` y bloqueo pesimista exclusivo del vehículo, mantenido hasta el
+commit. Las solicitudes sobre el mismo vehículo se serializan durante esa operación;
+dos periodos superpuestos no pueden quedar confirmados por estos endpoints.
+
+Se permite cancelar mientras la fecha de inicio sea hoy o futura, según Lima.
+La cancelación conserva la reserva y cambia su estado a `CANCELADA`, liberando
+disponibilidad. Volver a cancelarla o cancelar una reserva cuyo inicio ya pasó
+devuelve `409`. La cancelación también bloquea la reserva para evitar cambios simultáneos.
+
+Errores: `400` para fechas/datos inválidos o importes fuera de rango; `401` sin
+JWT válido; `403` para un usuario autenticado sin rol `CLIENTE`; `404` para un
+vehículo inexistente/inactivo o una reserva inexistente/ajena; `409` para periodos
+ocupados, cancelaciones no permitidas o conflictos de bloqueo. Las reservas
+ajenas se tratan como no encontradas para no revelar su existencia. Un administrador
+no puede usar estas rutas como cliente; no se implementan operaciones administrativas.
+
+Ejemplo PowerShell, después del login del apartado de autenticación:
+
+```powershell
+$hoyLima = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTimeOffset]::UtcNow, 'America/Lima').Date
+$solicitud = @{
+    vehiculoId = 1 # Elegir un ID del catálogo.
+    fechaInicio = $hoyLima.AddDays(10).ToString('yyyy-MM-dd')
+    fechaFin = $hoyLima.AddDays(13).ToString('yyyy-MM-dd')
+} | ConvertTo-Json
+$headers = @{ Authorization = "Bearer $($login.token)" }
+Invoke-RestMethod 'http://localhost:8080/api/reservas/cotizar' -Method Post `
+    -ContentType 'application/json' -Body $solicitud
+$reserva = Invoke-RestMethod 'http://localhost:8080/api/reservas' -Method Post `
+    -Headers $headers -ContentType 'application/json' -Body $solicitud
+Invoke-RestMethod 'http://localhost:8080/api/reservas/mis-reservas' -Headers $headers
+Invoke-RestMethod "http://localhost:8080/api/reservas/$($reserva.id)" -Headers $headers
+Invoke-RestMethod "http://localhost:8080/api/reservas/$($reserva.id)/cancelar" `
+    -Method Patch -Headers $headers
+```
+
 ### Pruebas del backend
 
 Desde `backend/`, en Windows:
@@ -273,6 +348,11 @@ Se añaden pruebas de registro, login y perfil, BCrypt, validación y correo dup
 usuarios inactivos, JWT alterado/expirado, permisos por rol, CORS e inicialización
 del administrador. El perfil de pruebas usa una clave JWT pública exclusiva para
 tests y una base H2 independiente por contexto; no necesita secretos de CI.
+`ReservaEndpointTest` cubre cotización, registro, identidad JWT, tarifas aplicadas,
+fechas, vehículos, solapamientos, periodos consecutivos, cancelación, propiedad,
+roles y dos solicitudes HTTP concurrentes (una `201` y otra `409`, con una sola
+reserva persistida). Su reloj fijo verifica también el límite entre el día UTC
+y el día de Lima. Las pruebas anteriores permanecen sin modificaciones.
 
 ### Pruebas Java originales
 
