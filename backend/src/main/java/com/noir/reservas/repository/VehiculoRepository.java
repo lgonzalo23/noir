@@ -12,6 +12,9 @@ import jakarta.persistence.LockModeType;
 
 public interface VehiculoRepository extends JpaRepository<Vehiculo, Long>, JpaSpecificationExecutor<Vehiculo> {
     boolean existsByPlaca(String placa);
+    boolean existsByPlacaIgnoreCase(String placa);
+    boolean existsByPlacaIgnoreCaseAndIdNot(String placa, Long id);
+    long countByActivoTrue();
     Optional<Vehiculo> findByIdAndActivoTrue(Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

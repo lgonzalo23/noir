@@ -12,6 +12,12 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ReservaRepository extends JpaRepository<Reserva, Long> {
+    long countByEstado(EstadoReserva estado);
+    List<Reserva> findTop5ByOrderByIdDesc();
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Reserva r where r.id = :id")
+    Optional<Reserva> findParaCancelar(@Param("id") Long id);
     boolean existsByVehiculoIdAndEstadoAndFechaInicioLessThanAndFechaFinGreaterThan(
             Long vehiculoId, EstadoReserva estado, LocalDate fechaFin, LocalDate fechaInicio);
 

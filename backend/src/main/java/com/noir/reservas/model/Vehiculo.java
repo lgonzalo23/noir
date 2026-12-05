@@ -76,4 +76,16 @@ public class Vehiculo {
     public String getTransmision() { return transmision; }
     public String getImagen() { return imagen; }
     public boolean isActivo() { return activo; }
+    public void setActivo(boolean activo) { this.activo = activo; }
+
+    public void actualizarDatos(String marca, String modelo, String categoria, String placa,
+                                BigDecimal precioDiario, String transmision, String imagen) {
+        this.marca = marca;
+        this.modelo = modelo;
+        this.categoria = categoria;
+        this.placa = placa;
+        this.precioDiario = precioDiario;
+        this.transmision = transmision;
+        this.imagen = imagen;
+    }
 }

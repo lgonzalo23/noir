@@ -28,7 +28,7 @@ Se utiliza Spring Boot 4.2.0, Spring Web MVC, Spring Data JPA, MySQL Connector,
 Bean Validation, Spring Security, JJWT 0.13.0 y Spring Boot Test. El Maven Wrapper
 oficial 3.3.4 descarga Maven 3.9.11 automáticamente. El frontend consume la API REST
 mediante `fetch`, sin frameworks de frontend ni proceso de compilación.
-No hay Flyway, OAuth2, recuperación de contraseña, refresh tokens, panel administrativo
+No hay Flyway, OAuth2, recuperación de contraseña, refresh tokens
 ni alquileres, devoluciones, pagos o multas en esta etapa.
 
 ### Configurar e iniciar MySQL
@@ -166,7 +166,7 @@ en cada petición autenticada: cambiar su estado o rol se refleja en los tokens
 existentes. No se guardan roles como fuente de autorización en el token.
 
 `/api/health`, GET del catálogo e imágenes siguen públicos. `/api/admin/**`
-requiere `ADMIN`; todavía no hay controladores administrativos de producción.
+requiere `ADMIN` y contiene los endpoints de gestión administrativa.
 El resto de rutas requiere autenticación. Las pruebas incluyen rutas temporales
 que existen únicamente en el contexto de pruebas para verificar `CLIENTE` y `ADMIN`.
 
@@ -185,7 +185,7 @@ No se crea un administrador automáticamente en el perfil `test`.
 Configurar orígenes exactos, sin comodines, rutas ni barra final. Para Pages se
 añadiría `https://<usuario>.github.io` (sin `/noir-reservas`); para Azure, el origen
 HTTPS real del frontend. No se habilitan cookies ni credenciales CORS: el cliente
-envía el JWT en `Authorization`. Se admiten GET, POST, PATCH y OPTIONS y las cabeceras
+envía el JWT en `Authorization`. Se admiten GET, POST, PUT, PATCH y OPTIONS y las cabeceras
 Authorization y Content-Type. Las solicitudes preflight se procesan antes de autenticar.
 
 CSRF está desactivado porque la autenticación usa exclusivamente tokens explícitos
@@ -312,7 +312,7 @@ JWT válido; `403` para un usuario autenticado sin rol `CLIENTE`; `404` para un
 vehículo inexistente/inactivo o una reserva inexistente/ajena; `409` para periodos
 ocupados, cancelaciones no permitidas o conflictos de bloqueo. Las reservas
 ajenas se tratan como no encontradas para no revelar su existencia. Un administrador
-no puede usar estas rutas como cliente; no se implementan operaciones administrativas.
+no puede usar estas rutas como cliente; dispone de rutas administrativas independientes.
 
 Ejemplo PowerShell, después del login del apartado de autenticación:
 
@@ -377,7 +377,7 @@ compatibles con una subruta de proyecto de GitHub Pages:
 - `perfil.html`: datos de la identidad autenticada y cierre de sesión.
 - `reservar.html`: selección de vehículo y fechas, cotización pública y confirmación.
 - `mis-reservas.html`: historial, detalle y cancelación con confirmación previa.
-- `administracion.html`: acceso preparado para ADMIN, sin panel de gestión.
+- `administracion.html`: dashboard y gestión de vehículos, usuarios y reservas para ADMIN.
 - `creditos.html`: autoría y licencias de las fotografías.
 
 Bootstrap 5.3.8, Bootstrap Icons 1.13.1 y sus fuentes se sirven desde `public/vendor/`.
@@ -468,6 +468,93 @@ desbordamiento horizontal en 390, 768 y 1440 píxeles. Las capturas se generan e
 `backend/target/frontend-*.png`. La simulación de error de transporte no reemplaza
 los datos de la API. La subruta local verifica enlaces y recursos; no sustituye
 un despliegue y prueba reales en GitHub Pages o Azure.
+
+## Panel administrativo (etapa 6)
+
+Iniciar MySQL, backend y frontend como se indica arriba. Iniciar sesión con el
+administrador configurado mediante variables de entorno; se redirige al dashboard
+en `administracion.html`. La barra lateral permite ir a Dashboard, Vehículos,
+Usuarios, Reservas, Mi perfil y Cerrar sesión. En móvil se abre con el botón de menú.
+
+Todos los endpoints siguientes requieren `Authorization: Bearer <JWT>` y rol ADMIN:
+
+| Método | Endpoint | Función |
+|---|---|---|
+| GET | `/api/admin/dashboard` | Totales de vehículos, activos, clientes, confirmadas, canceladas y cinco reservas recientes. |
+| GET | `/api/admin/vehiculos` | Todos los vehículos, incluidos inactivos. |
+| POST | `/api/admin/vehiculos` | Registrar un vehículo activo. |
+| PUT | `/api/admin/vehiculos/{id}` | Editar datos, tarifa e imagen; conserva su estado. |
+| PATCH | `/api/admin/vehiculos/{id}/estado` | Activar o desactivar con `{"activo":true}` o `false`. |
+| GET | `/api/admin/usuarios` | Listar usuarios sin contraseñas ni hashes. |
+| GET | `/api/admin/usuarios/{id}` | Consultar datos de un usuario. |
+| PATCH | `/api/admin/usuarios/{id}/estado` | Activar o desactivar una cuenta. |
+| GET | `/api/admin/reservas` | Listar reservas con datos de cliente y vehículo. |
+| GET | `/api/admin/reservas/{id}` | Consultar cualquier reserva. |
+| PATCH | `/api/admin/reservas/{id}/cancelar` | Cancelar aplicando las mismas reglas del módulo de reservas. |
+
+El dashboard consulta conteos de la base de datos. Las cinco reservas recientes se
+ordenan por ID descendente. Las tablas consultan la API y filtran en el navegador
+para mantener sencilla la implementación del proyecto: vehículos por marca/modelo/placa,
+categoría y estado; usuarios por nombre/correo, rol y estado; reservas por cliente,
+correo, vehículo o ID y estado. No se usan datos simulados ni almacenamiento local.
+
+Registro/edición de vehículo recibe `marca`, `modelo`, `categoria` (`Sedán`, `SUV`,
+`Pickup`), `placa`, `precioDiario`, `transmision` (`Manual`, `Automática`) e `imagen`.
+Se validan campos obligatorios, longitud, precio positivo con dos decimales y placa
+única ignorando mayúsculas. Las placas nuevas se guardan en mayúsculas.
+
+La imagen puede ser una de las nueve rutas locales `img/vehiculos/<modelo>.jpg`
+presentadas en el selector, o una URL HTTPS con host válido y sin credenciales.
+El backend no descarga la URL: la carga el navegador y muestra una ilustración
+alternativa local si falla. Utilizar imágenes con permiso de uso. El catálogo
+del cliente respeta la imagen configurada; los datos antiguos mantienen su foto
+por asociación de modelo. No se añade subida de archivos.
+
+Los cambios de estado y las cancelaciones requieren confirmación. Desactivar un
+vehículo impide reservas nuevas, sin borrar su historial ni cancelar automáticamente
+las existentes. Editar su tarifa no modifica los importes ya guardados en reservas.
+Los cambios del vehículo utilizan el bloqueo existente del registro de reservas.
+
+No puede desactivarse la cuenta propia ni el último administrador activo. Los
+cambios de estado de administradores se serializan mediante bloqueo para conservar
+esa protección. No hay eliminación de usuarios, cambio de rol ni de contraseña.
+Los usuarios inactivos no pueden reutilizar JWT existentes, por el filtro de autenticación.
+
+La cancelación administrativa reutiliza `ReservaService`: solo reservas confirmadas
+con inicio hoy o futuro según America/Lima. Conserva historial y libera disponibilidad.
+No se añaden alquileres, devoluciones, pagos, multas ni reportes descargables.
+
+Errores: `400` datos inválidos; `401` sin autenticación válida; `403` sin rol ADMIN;
+`404` recurso inexistente; `409` placa duplicada, protección de administrador o
+cancelación no permitida. La comprobación del rol se realiza en Spring Security;
+el ocultamiento o redireccionamiento del frontend no sustituye esa autorización.
+
+### Pruebas administrativas
+
+`AdminEndpointTest` añade 14 pruebas con H2 a las 39 anteriores. Ejecutar desde `backend/`:
+
+```powershell
+.\mvnw.cmd --batch-mode --no-transfer-progress test
+```
+
+Para el flujo administrativo real con Playwright, con servicios iniciados y las
+variables `ADMIN_CORREO` y `ADMIN_PASSWORD` cargadas en la terminal:
+
+```powershell
+$env:PLAYWRIGHT_MODULE = (Resolve-Path backend/target/browser-tests/node_modules/playwright).Path
+node tests/admin.e2e.cjs
+```
+
+La instalación temporal de Playwright se describe en el apartado de pruebas del
+frontend. El test verifica login administrativo, dashboard, registro/edición/estado
+de un vehículo temporal, fotografía alternativa, búsqueda y estado de un cliente,
+protección de la cuenta propia, detalle y cancelación de una reserva y conteos
+actualizados. También comprueba rechazos `401`/`403`, sesión expirada y los anchos
+390, 768 y 1440 px. Guarda capturas `backend/target/admin-*.png` e IDs de datos
+temporales en `backend/target/admin-fixtures.json`, sin contraseñas ni tokens.
+Usar únicamente una base local de pruebas y limpiar esos datos identificados al terminar.
+La prueba anterior `tests/frontend.e2e.cjs` conserva el recorrido del cliente y
+ahora comprueba la entrada ADMIN al dashboard real.
 
 ### Pruebas Java originales
 

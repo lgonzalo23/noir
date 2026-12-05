@@ -64,7 +64,7 @@ public class SecurityConfig {
             throw new IllegalArgumentException("Configurar orígenes CORS explícitos, sin comodines");
         }
         config.setAllowedOrigins(allowed);
-        config.setAllowedMethods(List.of("GET", "POST", "PATCH", "OPTIONS"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         config.setAllowCredentials(false);
         config.setMaxAge(3600L);

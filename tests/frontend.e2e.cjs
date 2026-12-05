@@ -452,9 +452,9 @@ async function main() {
       await login(process.env.ADMIN_PASSWORD, process.env.ADMIN_CORREO);
       await page.waitForURL(/administracion\.html/);
       await page
-        .getByText(/El acceso de administrador está preparado/)
+        .getByRole("heading", { name: "Dashboard", exact: true })
         .waitFor();
-      console.log("OK navegación ADMIN a acceso preparado, sin panel");
+      console.log("OK navegación ADMIN al dashboard");
     }
     await go("creditos.html");
     await page.waitForFunction(

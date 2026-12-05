@@ -210,6 +210,82 @@ button:focus-visible {
   font-size: 1.5rem;
   font-weight: 600;
 }
+.admin-shell {
+  display: grid;
+  grid-template-columns: 225px minmax(0, 1fr);
+  gap: 1.5rem;
+  max-width: 1700px;
+}
+.admin-main {
+  min-width: 0;
+}
+.admin-sidebar .nav-link {
+  border-radius: 0.5rem;
+}
+.admin-sidebar .nav-link:hover,
+.admin-sidebar .nav-link.active {
+  background: #3c4147;
+}
+.admin-table {
+  font-size: 0.88rem;
+}
+.admin-table th {
+  white-space: nowrap;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.admin-table td {
+  vertical-align: middle;
+}
+.admin-table .btn {
+  white-space: nowrap;
+  padding: 0.45rem 0.75rem;
+}
+.admin-table-container {
+  height: auto;
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.admin-money {
+  font-variant-numeric: tabular-nums;
+}
+.admin-preview-photo {
+  width: 100%;
+  max-width: 360px;
+  height: 170px;
+  object-fit: contain;
+}
+.admin-total-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 0.8rem;
+}
+.summary-list .admin-total-row dt {
+  color: var(--ink);
+}
+.admin-photo {
+  width: 80px;
+  height: 52px;
+  object-fit: contain;
+}
+@media (min-width: 992px) {
+  .admin-sidebar {
+    position: sticky;
+    top: 1.5rem;
+    align-self: start;
+    border-radius: 1rem;
+  }
+}
+@media (max-width: 991px) {
+  .admin-shell {
+    display: block;
+  }
+  .admin-sidebar {
+    --bs-offcanvas-width: 270px;
+  }
+}
 .profile-shell {
   max-width: 620px;
   margin-inline: auto;

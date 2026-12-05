@@ -65,19 +65,19 @@ export function todayLima() {
 }
 export function image(v, className = "vehicle-photo") {
   const src = photoFor(v);
-  if (!src) return node("div", "photo-unavailable", "Fotografía no disponible");
+  const fallback = "img/vehiculo-alternativo.svg";
   const e = node("img", className);
-  e.src = src;
+  e.src = src || fallback;
   e.alt = `${v.marca} ${v.modelo}`;
   e.loading = "lazy";
   e.width = 1000;
   e.height = 625;
   e.addEventListener(
     "error",
-    () =>
-      e.replaceWith(
-        node("div", "photo-unavailable", "Fotografía no disponible"),
-      ),
+    () => {
+      e.src = fallback;
+      e.alt = "Fotografía no disponible";
+    },
     { once: true },
   );
   return e;

@@ -69,6 +69,18 @@ public class ReservaService {
     public ReservaResponse cancelar(Long id, Long usuarioId) {
         Reserva reserva = reservas.findPropiaParaCancelar(id, usuarioId)
                 .orElseThrow(this::reservaNoEncontrada);
+        aplicarCancelacion(reserva);
+        return ReservaResponse.from(reserva);
+    }
+
+    @Transactional
+    public AdminReservaResponse cancelarComoAdministrador(Long id) {
+        Reserva reserva = reservas.findParaCancelar(id).orElseThrow(this::reservaNoEncontrada);
+        aplicarCancelacion(reserva);
+        return AdminReservaResponse.from(reserva);
+    }
+
+    private void aplicarCancelacion(Reserva reserva) {
         if (reserva.getEstado() != EstadoReserva.CONFIRMADA) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La reserva ya está cancelada");
         }
@@ -76,7 +88,6 @@ public class ReservaService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La fecha de inicio de la reserva ya pasó");
         }
         reserva.cancelar();
-        return ReservaResponse.from(reserva);
     }
 
     private void validarFechas(ReservaRequest request) {
