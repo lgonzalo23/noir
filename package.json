@@ -1,0 +1,14 @@
+{
+  "name": "noir-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Herramientas de pruebas del frontend; sin dependencias de producción",
+  "engines": { "node": "24.15.0" },
+  "scripts": {
+    "check:js": "node tests/ci/check-js.cjs",
+    "test:e2e:cliente": "node tests/frontend.e2e.cjs",
+    "test:e2e:admin": "node tests/admin.e2e.cjs",
+    "prepare:pages": "node tests/ci/prepare-pages.cjs"
+  },
+  "devDependencies": { "playwright": "1.65.2" }
+}

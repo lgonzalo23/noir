@@ -1,0 +1,10 @@
+# Solo QA: nunca reutiliza imágenes etiquetadas ni el volumen del entorno local.
+services:
+  frontend:
+    image: ${COMPOSE_PROJECT_NAME:?Definir proyecto exclusivo de QA}-frontend:qa
+  backend:
+    image: ${COMPOSE_PROJECT_NAME:?Definir proyecto exclusivo de QA}-backend:qa
+volumes:
+  mysql_data:
+    name: ${COMPOSE_PROJECT_NAME:?Definir proyecto exclusivo de QA}_mysql_data
+    external: true

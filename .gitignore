@@ -22,3 +22,8 @@ secrets/
 *.p12
 *.pfx
 *.jks
+
+# Dependencias y reportes de navegador
+node_modules/
+playwright-report/
+test-results/

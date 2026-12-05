@@ -1,30 +1,87 @@
 name: Control de Calidad (QA)
-run-name: Control de Calidad (QA) - develop a main
+run-name: Control de Calidad (QA)
 
 on:
   pull_request:
-    branches: [ "main" ]
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   qa:
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      COMPOSE_PROJECT_NAME: noir-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      FRONTEND_PORT: '8080'
     steps:
-      - name: Clonar repositorio
+      - name: Clonar el commit que se valida
         uses: actions/checkout@v4
-
-      - name: Instalar JDK
+      - name: Instalar Java 21 y caché Maven
         uses: actions/setup-java@v4
         with:
           java-version: '21'
-          distribution: 'temurin'
-
-      - name: Compilar y validar
-        run: javac -d out src/*.java
-
-      - name: Ejecutar pruebas de QA
-        run: javac -cp out -d out test/*.java && java -ea -cp out ReservaTest
-
-      - name: Ejecutar pruebas del backend
+          distribution: temurin
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Instalar Node.js fijado y caché npm
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Compilar y ejecutar pruebas Java originales
+        run: |
+          javac -d out src/Reserva.java
+          javac -cp out -d out test/ReservaTest.java
+          java -ea -cp out ReservaTest
+      - name: Ejecutar las pruebas del backend con H2
         working-directory: backend
-        run: sh ./mvnw --batch-mode --no-transfer-progress verify
+        run: sh ./mvnw --batch-mode --no-transfer-progress -Dspring.profiles.active=test verify
+      - name: Verificar sintaxis de módulos JavaScript
+        run: npm run check:js
+      - name: Instalar dependencias fijadas y Chromium de Playwright
+        run: |
+          npm ci
+          npx --no-install playwright install --with-deps chromium
+      - name: Generar credenciales y administrador temporales
+        run: node tests/ci/prepare-env.cjs
+      - name: Validar Compose y crear volumen exclusivo del runner
+        run: |
+          docker compose --env-file backend/target/qa/.env -f compose.yaml -f tests/ci/compose.override.yaml config --quiet
+          docker volume create "${COMPOSE_PROJECT_NAME}_mysql_data"
+      - name: Construir e iniciar los tres servicios saludables
+        run: docker compose --env-file backend/target/qa/.env -f compose.yaml -f tests/ci/compose.override.yaml up -d --build --wait --wait-timeout 180
+      - name: Comprobar salud a través de Nginx
+        run: curl --fail --silent --show-error "${FRONTEND_URL}/api/health"
+      - name: Ejecutar E2E del cliente
+        run: npm run test:e2e:cliente
+      - name: Ejecutar E2E del administrador
+        run: npm run test:e2e:admin
+      - name: Recoger logs y reportes sin secretos
+        if: failure()
+        run: |
+          mkdir -p backend/target/qa
+          if [ -f backend/target/qa/.env ]; then
+            docker compose --env-file backend/target/qa/.env -f compose.yaml -f tests/ci/compose.override.yaml logs --no-color > backend/target/qa/compose.log 2>&1 || true
+          fi
+          node tests/ci/collect-artifacts.cjs
+      - name: Conservar diagnóstico de fallos
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-fallo-${{ github.run_id }}-${{ github.run_attempt }}
+          path: backend/target/qa-artifacts/
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Limpiar exclusivamente recursos temporales de este runner
+        if: always()
+        run: |
+          if [ -f backend/target/qa/.env ]; then
+            docker compose --env-file backend/target/qa/.env -f compose.yaml -f tests/ci/compose.override.yaml down --remove-orphans
+          fi
+          if docker volume inspect "${COMPOSE_PROJECT_NAME}_mysql_data" > /dev/null 2>&1; then
+            docker volume rm "${COMPOSE_PROJECT_NAME}_mysql_data"
+          fi

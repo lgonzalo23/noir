@@ -3,30 +3,37 @@ run-name: Integración Continua - develop
 
 on:
   push:
-    branches: [ "develop" ]
+    branches: [develop]
   pull_request:
-    branches: [ "develop" ]
+    branches: [develop]
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Clonar repositorio
         uses: actions/checkout@v4
-
-      - name: Instalar JDK
+      - name: Instalar Java 21 y caché Maven
         uses: actions/setup-java@v4
         with:
           java-version: '21'
-          distribution: 'temurin'
-
-      - name: Compilar código Java
-        run: javac -d out src/*.java
-
-      - name: Ejecutar pruebas
-        run: javac -cp out -d out test/*.java && java -ea -cp out ReservaTest
-
-      - name: Ejecutar pruebas del backend
+          distribution: temurin
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Instalar Node.js fijado
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Compilar módulo Java original
+        run: javac -d out src/Reserva.java
+      - name: Ejecutar pruebas Java originales
+        run: javac -cp out -d out test/ReservaTest.java && java -ea -cp out ReservaTest
+      - name: Ejecutar pruebas del backend con H2
         working-directory: backend
-        run: sh ./mvnw --batch-mode --no-transfer-progress verify
+        run: sh ./mvnw --batch-mode --no-transfer-progress -Dspring.profiles.active=test verify
+      - name: Verificar sintaxis de módulos JavaScript
+        run: npm run check:js

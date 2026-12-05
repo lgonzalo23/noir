@@ -15,7 +15,7 @@ Caso académico del curso Herramientas de Desarrollo.
 
 ## Flujo
 
-develop → CI → Pull Request → QA → main → CD
+feature/* → Pull Request a develop → CI → Pull Request a main → QA → main → validación → CD
 
 ## Backend: catálogo, autenticación y reservas
 
@@ -414,7 +414,7 @@ python tests/serve-frontend.py
 ```
 
 Abrir `http://127.0.0.1:5500/`. El servidor auxiliar también sirve
-`http://127.0.0.1:5500/noir-reservas/` para verificar las rutas de proyecto.
+`http://127.0.0.1:5500/noir/` para verificar las rutas de proyecto.
 Como alternativa, `python -m http.server 5500 --bind 127.0.0.1 --directory public`
 sirve la raíz. Usar HTTP; abrir los HTML mediante `file://` no permite la integración
 con módulos JavaScript y la API. Detener cada servidor con `Ctrl+C`.
@@ -449,10 +449,10 @@ Requiere Node.js, MySQL, backend y frontend locales en ejecución. Playwright es
 una herramienta de pruebas opcional, no una dependencia de la aplicación:
 
 ```powershell
-npm.cmd install --prefix backend/target/browser-tests --no-save playwright
-node backend/target/browser-tests/node_modules/playwright/cli.js install chromium
-$env:PLAYWRIGHT_MODULE = (Resolve-Path backend/target/browser-tests/node_modules/playwright).Path
-$env:PREFIX_URL = 'http://127.0.0.1:5500/noir-reservas'
+npm.cmd ci
+node node_modules/playwright/cli.js install chromium
+Remove-Item Env:PLAYWRIGHT_MODULE -ErrorAction SilentlyContinue
+$env:PREFIX_URL = 'http://127.0.0.1:5500/noir'
 node tests/frontend.e2e.cjs
 ```
 
@@ -543,11 +543,11 @@ Para el flujo administrativo real con Playwright, con servicios iniciados y las
 variables `ADMIN_CORREO` y `ADMIN_PASSWORD` cargadas en la terminal:
 
 ```powershell
-$env:PLAYWRIGHT_MODULE = (Resolve-Path backend/target/browser-tests/node_modules/playwright).Path
+Remove-Item Env:PLAYWRIGHT_MODULE -ErrorAction SilentlyContinue
 node tests/admin.e2e.cjs
 ```
 
-La instalación temporal de Playwright se describe en el apartado de pruebas del
+La instalación fijada de Playwright se describe en el apartado de pruebas del
 frontend. El test verifica login administrativo, dashboard, registro/edición/estado
 de un vehículo temporal, fotografía alternativa, búsqueda y estado de un cliente,
 protección de la cuenta propia, detalle y cancelación de una reserva y conteos
@@ -678,7 +678,7 @@ Get-Content .env | ForEach-Object {
         [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process')
     }
 }
-$env:PLAYWRIGHT_MODULE = (Resolve-Path backend/target/browser-tests/node_modules/playwright).Path
+Remove-Item Env:PLAYWRIGHT_MODULE -ErrorAction SilentlyContinue
 $env:FRONTEND_URL = 'http://127.0.0.1:8081'
 $env:API_URL = "$env:FRONTEND_URL/api"
 Remove-Item Env:PREFIX_URL -ErrorAction SilentlyContinue
@@ -694,3 +694,173 @@ registrados en `backend/target/*-fixtures.json`, sin vaciar tablas ni usar crite
 amplios. Ejecutar SQL con `docker compose exec -T mysql` y las credenciales del
 contenedor, nunca escribirlas en el repositorio. Los archivos de fixtures y las
 capturas siguen excluidos de Git. Las suites prueban la API real a través de Nginx.
+
+
+## GitHub Actions y GHCR (etapa 7.2)
+
+Se mantienen exactamente los cuatro workflows. No se ejecutan secuencialmente por
+su nombre: las dependencias se declaran expresamente con `needs`.
+
+| Archivo | Evento | Comprobaciones o publicación |
+|---|---|---|
+| `ci.yml` — Integración Continua | Push a `develop` y PR hacia `develop` | Java original, backend con Java 21/Maven Wrapper/perfil `test` H2 y sintaxis de todos los módulos propios en `public/js/`. Caché Maven. |
+| `qa.yml` — Control de Calidad | PR hacia `main` y llamada reutilizable `workflow_call` | Pruebas Java originales, 53 pruebas del backend, sintaxis JavaScript, `npm ci`, Chromium, Compose, construcción de ambas imágenes, salud por Nginx y ambas suites E2E. |
+| `cd.yml` — Despliegue a Producción | Push a `main` | Llama a QA para ese commit; solo después prepara el frontend con `PUBLIC_API_URL` y despliega Pages. |
+| `cd-docker.yml` — Despliegue Continuo con Docker | Push a `main` | Llama a QA para ese commit; solo después construye y publica frontend y backend mediante Buildx en GHCR. |
+
+Pages y GHCR incluyen cada uno su propio job `validate`, que reutiliza `qa.yml`
+del mismo commit, seguido por jobs con `needs: validate`. Un fallo impide publicar.
+No se supone que el QA de una PR equivalga al resultado del commit finalmente
+integrado ni que dos workflows separados terminen en un orden determinado.
+Esta solución repite QA en ambos workflows de publicación para mantener sencillas
+las dependencias y comprobar también los pushes directos a `main`.
+Los despliegues Pages usan concurrencia; las publicaciones GHCR se serializan.
+
+El flujo previsto es `feature/* → PR a develop → CI → PR a main → QA → main`.
+Configurar reglas de protección/rulesets que exijan PR y las comprobaciones
+`build` para `develop` y `qa` para `main`, según sus nombres visibles en Actions.
+La configuración de estas reglas es manual y no se modifica desde este repositorio.
+
+### Entorno reproducible y temporal de QA
+
+Los runners usan Ubuntu 24.04 y Java 21. `.node-version` fija Node.js **24.15.0**;
+`package.json` y `package-lock.json` fijan Playwright **1.65.2** y sus dependencias.
+Chromium queda asociado a esa versión de Playwright (revisión **1255**,
+**159.0.8154.6**). Instalar con `npm ci` y
+`npx --no-install playwright install --with-deps chromium` en Linux; en Windows
+usar `node node_modules/playwright/cli.js install chromium`.
+No se usan versiones npm flotantes ni dependencias de producción del frontend.
+
+`tests/ci/prepare-env.cjs` genera contraseñas, secreto JWT y administrador
+exclusivos, guarda el entorno ignorado `backend/target/qa/.env` y enmascara los
+secretos al ejecutarse en Actions. No necesita secrets personales de GitHub.
+El backend de pruebas usa H2; las suites E2E usan MySQL real del runner.
+
+Cada ejecución usa el proyecto `noir-ci-<run_id>-<run_attempt>` y el override
+`tests/ci/compose.override.yaml`. Sus imágenes y volumen llevan ese prefijo;
+el volumen es `<proyecto>_mysql_data`. **No se utiliza el volumen local
+`noir-reservas_mysql_data` ni se reemplazan las etiquetas `noir-*:local`.**
+Las pruebas E2E se ejecutan secuencialmente contra el frontend de Compose y su
+proxy `/api`, con `FRONTEND_URL`, `API_URL`, `ADMIN_CORREO` y `ADMIN_PASSWORD`
+generados para esa ejecución. Los fixtures viven solo en esa base temporal.
+El último paso con `if: always()` retira los contenedores de ese proyecto y
+elimina únicamente su volumen temporal, incluso si alguna prueba falla.
+
+Cuando falla QA, se conservan durante siete días los informes de texto de
+Surefire, capturas PNG y logs saneados de Compose. `collect-artifacts.cjs`
+reemplaza los secretos temporales y JWT; no incluye `.env`, fixtures, JAR,
+trazas HTTP ni un `docker inspect/config` completo. No subir `backend/target/`
+completo como artefacto.
+
+Comprobaciones rápidas reproducibles desde la raíz:
+
+```powershell
+npm.cmd ci
+npm.cmd run check:js
+javac -d out src/Reserva.java
+javac -cp out -d out test/ReservaTest.java
+java -ea -cp out ReservaTest
+Push-Location backend
+.\mvnw.cmd --batch-mode --no-transfer-progress '-Dspring.profiles.active=test' verify
+Pop-Location
+```
+
+Para reproducir el entorno aislado de QA, usar una terminal nueva sin variables
+DB/JWT/ADMIN personales cargadas, un puerto libre y un nombre exclusivo. Con Docker
+ y Node configurados, después de instalar Chromium:
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$env:COMPOSE_PROJECT_NAME = 'noir-ci-local-' + (Get-Date -Format yyyyMMddHHmmss)
+$env:FRONTEND_PORT = '18081'
+node tests/ci/prepare-env.cjs
+$compose = @('--env-file', 'backend/target/qa/.env', '-f', 'compose.yaml', '-f', 'tests/ci/compose.override.yaml')
+try {
+    docker compose @compose config --quiet
+    docker volume create "${env:COMPOSE_PROJECT_NAME}_mysql_data"
+    docker compose @compose up -d --build --wait --wait-timeout 180
+    $qa = ConvertFrom-StringData (Get-Content backend/target/qa/.env -Raw)
+    $env:ADMIN_CORREO = $qa.ADMIN_CORREO
+    $env:ADMIN_PASSWORD = $qa.ADMIN_PASSWORD
+    $env:FRONTEND_URL = "http://127.0.0.1:$env:FRONTEND_PORT"
+    $env:API_URL = "$env:FRONTEND_URL/api"
+    Remove-Item Env:PLAYWRIGHT_MODULE, Env:PREFIX_URL -ErrorAction SilentlyContinue
+    Invoke-RestMethod "$env:API_URL/health"
+    npm.cmd run test:e2e:cliente
+    npm.cmd run test:e2e:admin
+} finally {
+    docker compose @compose down --remove-orphans
+    docker volume rm "${env:COMPOSE_PROJECT_NAME}_mysql_data"
+}
+```
+
+Ejecutar la limpieza del ejemplo solo para el proyecto temporal recién creado.
+No aplicar estos comandos al proyecto o volumen de desarrollo. Las instrucciones
+anteriores para probar el sistema de 8081 con sus datos existentes siguen siendo
+una alternativa: en ese caso limpiar exclusivamente los IDs de los fixtures.
+
+### Variables y permisos de GitHub
+
+En Settings → Actions → General, habilitar los workflows. El checkout y las
+validaciones requieren `contents: read`; solo el job publicador de GHCR recibe
+`packages: write`. Se autentica con `secrets.GITHUB_TOKEN`, que GitHub proporciona
+automáticamente; no crear PAT ni copiar credenciales locales al repositorio.
+Si los paquetes ya existen, permitir acceso de Actions del repositorio `noir`
+y comprobar que estén vinculados al repositorio.
+
+Para Pages, seleccionar **GitHub Actions** como fuente en Settings → Pages y
+permitir el entorno `github-pages`. El job preparador recibe `pages: read`; el
+despliegue recibe `pages: write` e `id-token: write`.
+
+Crear en Settings → Secrets and variables → Actions → **Variables** la variable
+**`PUBLIC_API_URL`**, solo cuando exista la dirección HTTPS real del backend,
+incluyendo `/api` al final, sin credenciales, parámetros ni fragmento.
+Es una dirección pública, no un secreto. No hay ninguna URL de backend de
+producción inventada ni configurada en este repositorio.
+
+Si la variable falta o no cumple esas condiciones, la preparación de Pages falla
+con un mensaje explícito y no publica un frontend apuntando a localhost.
+`prepare-pages.cjs` copia `public/` a `backend/target/pages/` e inyecta la URL
+únicamente en esa copia. Conserva los archivos originales para Docker y ejecución
+local. La API pública deberá aceptar el origen `https://lgonzalo23.github.io` en
+`CORS_ALLOWED_ORIGINS`, sin incluir `/noir`.
+
+El remoto verificado es `https://github.com/lgonzalo23/noir.git`: la ruta esperada
+de Pages es **`https://lgonzalo23.github.io/noir/`**, no `/noir-reservas/`.
+Los enlaces y recursos conservan rutas relativas. El servidor auxiliar local
+sirve `/noir/` para comprobar esa subruta. Esta dirección esperada no implica que
+se haya desplegado ni que exista ya un backend público funcional.
+
+### Imágenes previstas en GHCR
+
+Después de aprobar QA del mismo commit, la matriz publica:
+
+- `ghcr.io/lgonzalo23/noir/frontend-app:latest`
+- `ghcr.io/lgonzalo23/noir/backend-app:latest`
+- Las mismas imágenes con etiqueta `sha-<SHA completo del commit>`.
+
+`latest` avanza con las publicaciones; la etiqueta SHA permite identificar la
+versión exacta del código. Se añaden metadatos OCI de origen, revisión y versión,
+y caché Buildx separada por imagen. El contexto del frontend es la raíz y el del
+backend es `backend/`; sus `.dockerignore` excluyen secretos y archivos ajenos.
+No se pasan contraseñas, JWT ni archivos `.env` como argumentos de construcción.
+
+Comandos **futuros**, cuando esas imágenes realmente se hayan publicado:
+
+```sh
+docker pull ghcr.io/lgonzalo23/noir/frontend-app:latest
+docker pull ghcr.io/lgonzalo23/noir/backend-app:latest
+# Para una versión concreta, sustituir latest por sha-<SHA completo>.
+```
+
+Si los paquetes son privados, la descarga requerirá autenticación con permiso de
+lectura de paquetes; elegir su visibilidad y permisos en GitHub al publicarlos.
+La preparación de estos workflows no publica imágenes, ejecuta despliegues,
+crea PR ni modifica ramas remotas. La validación local no sustituye una ejecución
+real de Actions: permisos de GHCR/Pages, cachés del runner y disponibilidad del
+backend público se confirmarán en sus etapas correspondientes.
+
+Referencias oficiales: [workflows reutilizables](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows),
+[Playwright en CI](https://playwright.dev/docs/ci) y
+[Docker Build Push Action](https://github.com/docker/build-push-action).
