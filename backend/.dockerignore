@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!pom.xml
+!mvnw
+!.mvn/
+!.mvn/wrapper/
+!.mvn/wrapper/**
+!src/
+!src/**
+**/.env*
+**/application-local.*
+**/*.pem
+**/*.key

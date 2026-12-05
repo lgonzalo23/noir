@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:${random.uuid};DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+noir:
+  jwt:
+    # Clave pública de prueba, sin uso fuera del perfil test.
+    secret: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+    expiration-seconds: 3600
+  cors:
+    allowed-origins: http://localhost:5500
+  catalogo:
+    demo-enabled: true

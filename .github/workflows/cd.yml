@@ -3,42 +3,52 @@ run-name: Despliegue a Producción - main
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main]
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: true
 
 jobs:
+  validate:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/qa.yml
   build:
-    runs-on: ubuntu-latest
-
+    needs: validate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: read
     steps:
-      - name: Clonar repositorio
+      - name: Clonar el mismo commit validado
         uses: actions/checkout@v4
-
+      - name: Instalar Node.js fijado
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Preparar API pública y verificar repositorio noir
+        env:
+          PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+        run: npm run prepare:pages
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
-
       - name: Preparar frontend
         uses: actions/upload-pages-artifact@v3
         with:
-          path: public
-
+          path: backend/target/pages
   deploy:
     needs: build
-
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-24.04
     steps:
       - name: Desplegar frontend
         id: deployment
