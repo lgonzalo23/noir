@@ -9,7 +9,7 @@ Caso académico del curso Herramientas de Desarrollo.
 - `public/`: frontend HTML5, Bootstrap 5, Bootstrap Icons y JavaScript modular.
 - `tests/`: prueba de navegador y servidor auxiliar del frontend.
 - `backend/`: API Spring Boot con Java 21 y Maven Wrapper.
-- `compose.yaml`: MySQL local con volumen persistente.
+- `compose.yaml`: frontend Nginx, backend Java 21 y MySQL con volumen persistente.
 - `.env.example`: variables de ejemplo; copiar a `.env` para uso local.
 - `.github/workflows/`: flujos de Integración Continua, Control de Calidad y Despliegue Continuo.
 
@@ -81,9 +81,10 @@ que esas variables se carguen en su terminal, como se muestra abajo.
 | `ADMIN_CORREO` | Correo del administrador inicial, requerido si se habilita. |
 | `ADMIN_PASSWORD` | Contraseña inicial de al menos 8 caracteres, requerida si se habilita. |
 
-MySQL 8.4 se publica solo en `127.0.0.1` y guarda los datos en el volumen
-`mysql_data` de Compose. `docker compose down` detiene y retira el contenedor sin
-borrar el volumen. No utilizar `down -v` si se desean conservar los datos.
+MySQL 8.4 guarda los datos en el volumen externo `noir-reservas_mysql_data`.
+Desde la etapa 7.1 no publica puertos por defecto: para Java ejecutado en el
+anfitrión, utilizar el override descrito al final. `docker compose down` retira
+los contenedores sin borrar ese volumen. No utilizar `down -v`.
 Las variables de inicialización de MySQL solo crean usuarios y contraseñas al
 iniciar un volumen vacío; cambiar `.env` no cambia las contraseñas de un volumen existente.
 
@@ -427,9 +428,10 @@ con módulos JavaScript y la API. Detener cada servidor con `Ctrl+C`.
   de `/api`, y autorizar el origen de Pages en `CORS_ALLOWED_ORIGINS` del backend.
   Sin esta configuración, Pages muestra un error de conexión explicativo; no hay
   datos simulados ni una URL de producción inventada.
-- Docker/Azure con proxy inverso: establecer `BACKEND_URL = '/api'`. El proxy
-  deberá reenviar `/api` al backend conservando la ruta. El Dockerfile y los
-  workflows no se modifican en esta etapa; no se da por configurado ese proxy.
+- Docker: utiliza `/api` del mismo origen automáticamente. El servidor estático
+  independiente en el puerto 5500 conserva el backend local en 18080.
+  Para otro puerto independiente, configurar `BACKEND_URL` en este archivo.
+  En Azure, el proxy también conservará `/api`; el despliegue sigue pendiente.
 
 `api.js` centraliza las peticiones, tiempos de espera y errores HTTP. `session.js`
 guarda solo el JWT y su expiración en `sessionStorage`, envía el token en
@@ -571,3 +573,124 @@ como las del backend. Los despliegues de GitHub Pages y GHCR se conservan.
 
 Los archivos `.env`, configuraciones locales sensibles y archivos compilados están
 excluidos de Git. No guardar contraseñas, tokens ni claves en archivos versionados.
+
+## Sistema completo con Docker Compose (etapa 7.1)
+
+La ejecución recomendada utiliza `navegador → frontend (Nginx:80) → backend
+(Java 21:8080) → mysql (3306)`. Los tres servicios comparten la red de Compose;
+solo el frontend publica un puerto en `127.0.0.1`. No requiere Java, Maven ni
+Python instalados en el anfitrión. Requiere Docker Desktop con contenedores Linux
+ y Docker Compose. Java 21 y Node.js solo son necesarios para las pruebas locales.
+
+Copiar `.env.example` a `.env` **solo si no existe** y completar contraseñas y
+`JWT_SECRET` como se describe arriba. Mantener las credenciales existentes si ya
+hay datos. Compose no copia `.env` a las imágenes: inyecta las variables necesarias
+al ejecutar los contenedores. No compartir la salida de `docker compose config`
+sin `--quiet`, porque contiene los valores resueltos.
+
+- `FRONTEND_PORT`: 8080 por defecto; usar 8081 si está ocupado. No detener servicios
+  ajenos. En esta máquina se utiliza 8081.
+- `BACKEND_URL` en `.env`: destino interno de Nginx, por defecto
+  `http://backend:8080`, sin barra final ni `/api`. Es distinto de la constante
+  JavaScript del mismo nombre. La imagen oficial de Nginx genera su configuración
+  desde `nginx/default.conf` al arrancar. En un futuro despliegue podrá indicarse
+  la dirección HTTP/HTTPS real del backend sin reconstruir el frontend.
+- Compose fija `DB_HOST=mysql` y `DB_PORT=3306` dentro de la red; los valores locales
+  de `.env` no se usan para conectar contenedores con MySQL.
+- `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `JWT_SECRET`,
+  `JWT_EXPIRATION_SECONDS`, `CORS_ALLOWED_ORIGINS`, `DEMO_DATA_ENABLED` y las
+  variables `ADMIN_*` conservan su función. Se utiliza el perfil `dev`, con
+  `ddl-auto=update` y administrador inicial opcional sin duplicación.
+- Las llamadas del navegador pasan por el mismo origen, por lo que no requieren
+  CORS. Nginx reemplaza las cabeceras reenviadas y Spring las interpreta mediante
+  `SERVER_FORWARD_HEADERS_STRATEGY=framework` para conservar el host, puerto y
+  protocolo públicos. El backend permanece accesible solo en la red de Compose.
+  Para un frontend independiente, autorizar su origen explícitamente.
+
+### Volumen y ejecución
+
+Se conserva el volumen externo **`noir-reservas_mysql_data`**, ya existente. No se
+renombra ni se inicializa una base nueva. En una instalación realmente nueva,
+crear primero el volumen vacío con `docker volume create noir-reservas_mysql_data`.
+En esta instalación no hace falta. Nunca eliminarlo ni usar `down -v`.
+
+```powershell
+docker volume inspect noir-reservas_mysql_data
+docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+docker compose images
+```
+
+Acceder a `http://localhost:8080/` o al puerto elegido; aquí:
+`http://127.0.0.1:8081/`. Salud mediante `http://127.0.0.1:8081/api/health`.
+El panel está en `/administracion.html`, con el administrador existente.
+Compose crea `noir-reservas-frontend-1`, `noir-reservas-backend-1` y
+`noir-reservas-mysql-1` al ejecutarse desde este repositorio. Espera a MySQL
+saludable antes del backend y al backend saludable antes de Nginx. Los tres tienen
+healthcheck y política `unless-stopped`.
+
+```powershell
+docker compose logs --tail 100 frontend backend mysql
+docker compose logs -f backend
+docker compose stop
+# Iniciar sin reconstruir:
+docker compose up -d --wait
+# Recrear contenedores conservando el volumen:
+docker compose up -d --force-recreate --wait
+# Retirar contenedores y red conservando el volumen externo:
+docker compose down
+```
+
+Las imágenes locales son `noir-frontend:local` (Nginx Alpine) y
+`noir-backend:local` (compilación con JDK 21/Maven Wrapper; ejecución con JRE 21
+Alpine y usuario `noir`). `docker compose build` permite construir sin iniciar.
+Los `.dockerignore` limitan el contexto a archivos necesarios y excluyen secretos
+ y compilados. No se publican imágenes ni se despliega Azure en esta etapa.
+El backend no publica 8080 ni MySQL 3306 al equipo anfitrión.
+
+Las instrucciones anteriores de ejecución independiente del backend y Python
+son alternativas de desarrollo. Para conectar el backend del anfitrión a este
+MySQL, hace falta publicar explícitamente MySQL mediante un override local;
+Compose ya no lo publica por defecto. Por ejemplo, en un archivo temporal fuera
+del repositorio, combinar `compose.yaml` con este contenido usando `-f`:
+
+```yaml
+services:
+  mysql:
+    ports:
+      - "127.0.0.1:3306:3306"
+```
+
+### Pruebas contra Docker
+
+Ejecutar las 53 pruebas H2 desde `backend/` con
+`./mvnw.cmd --batch-mode --no-transfer-progress test` (o `./mvnw` en Linux).
+Las pruebas Java originales mantienen los comandos del apartado anterior.
+Estas pruebas no necesitan exponer MySQL.
+
+Con Playwright instalado como se indica arriba, cargar `ADMIN_CORREO` y
+`ADMIN_PASSWORD` desde el `.env` local sin imprimirlos, y ejecutar desde la raíz:
+
+```powershell
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^([A-Z_][A-Z0-9_]*)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process')
+    }
+}
+$env:PLAYWRIGHT_MODULE = (Resolve-Path backend/target/browser-tests/node_modules/playwright).Path
+$env:FRONTEND_URL = 'http://127.0.0.1:8081'
+$env:API_URL = "$env:FRONTEND_URL/api"
+Remove-Item Env:PREFIX_URL -ErrorAction SilentlyContinue
+node tests/frontend.e2e.cjs
+# Limpiar únicamente los IDs de frontend-fixtures.json antes de continuar.
+node tests/admin.e2e.cjs
+# Limpiar únicamente los IDs de admin-fixtures.json al finalizar.
+```
+
+La limpieza debe eliminar primero las reservas temporales, después sus usuarios y,
+para la suite administrativa, sus vehículos. Utilizar exclusivamente los IDs
+registrados en `backend/target/*-fixtures.json`, sin vaciar tablas ni usar criterios
+amplios. Ejecutar SQL con `docker compose exec -T mysql` y las credenciales del
+contenedor, nunca escribirlas en el repositorio. Los archivos de fixtures y las
+capturas siguen excluidos de Git. Las suites prueban la API real a través de Nginx.

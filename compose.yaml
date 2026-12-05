@@ -1,4 +1,49 @@
 services:
+  frontend:
+    image: noir-frontend:local
+    build: .
+    environment:
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+  backend:
+    image: noir-backend:local
+    build: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-noir_reservas}
+      DB_USER: ${DB_USER:-noir_app}
+      DB_PASSWORD: ${DB_PASSWORD:?Completar DB_PASSWORD en .env}
+      JWT_SECRET: ${JWT_SECRET:?Completar JWT_SECRET en .env}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-3600}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8080}
+      DEMO_DATA_ENABLED: ${DEMO_DATA_ENABLED:-true}
+      ADMIN_ENABLED: ${ADMIN_ENABLED:-false}
+      ADMIN_NOMBRE: ${ADMIN_NOMBRE:-Administrador}
+      ADMIN_CORREO: ${ADMIN_CORREO:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 40s
+    restart: unless-stopped
   mysql:
     image: mysql:8.4
     environment:
@@ -6,8 +51,6 @@ services:
       MYSQL_USER: ${DB_USER:-noir_app}
       MYSQL_PASSWORD: ${DB_PASSWORD:?Completar DB_PASSWORD en .env}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Completar MYSQL_ROOT_PASSWORD en .env}
-    ports:
-      - "127.0.0.1:${DB_PORT:-3306}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
@@ -16,6 +59,9 @@ services:
       timeout: 5s
       retries: 30
       start_period: 30s
+    restart: unless-stopped
 
 volumes:
   mysql_data:
+    name: noir-reservas_mysql_data
+    external: true
