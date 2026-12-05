@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Noir: catálogo de vehículos, cotización y reservas en línea."
+    />
+    <title>Reserva tu vehículo | Noir</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css" />
+    <link
+      rel="stylesheet"
+      href="vendor/bootstrap-icons/bootstrap-icons.min.css"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+    <script type="module" src="js/reservar.js"></script>
+  </head>
+  <body data-page="">
+    <a class="skip-link" href="#contenido">Ir al contenido</a>
+    <header id="site-header"></header>
+    <div
+      id="global-notice"
+      class="container notice mt-3"
+      aria-live="polite"
+    ></div>
+    <main id="contenido">
+      <div class="container pb-5">
+        <header class="page-heading">
+          <p class="eyebrow">Tu próximo viaje</p>
+          <h1>Elige las fechas. Nosotros, el camino.</h1>
+          <p class="text-secondary">
+            Consulta el costo y la disponibilidad antes de confirmar.
+          </p>
+        </header>
+        <div class="row g-4">
+          <aside class="col-lg-5">
+            <div id="selected-vehicle" class="form-panel" aria-live="polite">
+              <p role="status">Cargando vehículo…</p>
+            </div>
+          </aside>
+          <section class="col-lg-7">
+            <div class="form-panel">
+              <div id="booking-notice" aria-live="polite"></div>
+              <form id="booking-form">
+                <div class="mb-4">
+                  <label for="vehiculoId" class="form-label">Vehículo</label
+                  ><select
+                    id="vehiculoId"
+                    name="vehiculoId"
+                    class="form-select"
+                    required
+                  >
+                    <option value="">Selecciona un vehículo</option>
+                  </select>
+                </div>
+                <div class="row g-3 mb-3">
+                  <div class="col-sm-6">
+                    <label for="fechaInicio" class="form-label"
+                      >Fecha de inicio</label
+                    ><input
+                      id="fechaInicio"
+                      name="fechaInicio"
+                      type="date"
+                      class="form-control"
+                      required
+                    />
+                  </div>
+                  <div class="col-sm-6">
+                    <label for="fechaFin" class="form-label">Fecha de fin</label
+                    ><input
+                      id="fechaFin"
+                      name="fechaFin"
+                      type="date"
+                      class="form-control"
+                      required
+                    />
+                  </div>
+                </div>
+                <p class="small-note mb-4">
+                  Se cobra por días. La fecha final no se incluye en el cálculo.
+                  Fechas según la hora de Lima.
+                </p>
+                <button type="submit" class="btn btn-dark w-100">
+                  Consultar disponibilidad
+                </button>
+              </form>
+              <section
+                id="quote"
+                class="soft-section rounded-3 p-4 mt-4"
+                hidden
+                aria-label="Cotización"
+              >
+                <h2 class="h5 mb-3">Tu cotización</h2>
+                <div id="quote-data" aria-live="polite"></div>
+                <p class="small-note mt-3 mb-0">
+                  La disponibilidad se vuelve a comprobar al confirmar tu
+                  reserva.
+                </p>
+              </section>
+              <button
+                id="confirm-booking"
+                type="button"
+                class="btn btn-dark w-100 mt-3"
+                hidden
+              >
+                Confirmar reserva
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <div id="site-footer"></div>
+    <noscript
+      ><p class="container alert alert-warning">
+        Activa JavaScript para consultar el catálogo y gestionar tus reservas.
+      </p></noscript
+    >
+  </body>
+</html>

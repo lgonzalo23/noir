@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Noir: catálogo de vehículos, cotización y reservas en línea."
+    />
+    <title>Mis reservas | Noir</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css" />
+    <link
+      rel="stylesheet"
+      href="vendor/bootstrap-icons/bootstrap-icons.min.css"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+    <script type="module" src="js/reservas.js"></script>
+  </head>
+  <body data-page="">
+    <a class="skip-link" href="#contenido">Ir al contenido</a>
+    <header id="site-header"></header>
+    <div
+      id="global-notice"
+      class="container notice mt-3"
+      aria-live="polite"
+    ></div>
+    <main id="contenido">
+      <div class="container pb-5">
+        <header
+          class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3"
+        >
+          <div>
+            <p class="eyebrow">Tus planes en movimiento</p>
+            <h1>Mis reservas</h1>
+            <p class="text-secondary mb-0">
+              Consulta los detalles y gestiona tus próximos viajes.
+            </p>
+          </div>
+          <a class="btn btn-dark" href="catalogo.html"
+            >Nueva reserva <i class="bi bi-plus-lg ms-2" aria-hidden="true"></i
+          ></a>
+        </header>
+        <div id="reservations-notice" aria-live="polite"></div>
+        <div id="reservations" aria-live="polite"></div>
+      </div>
+      <div
+        class="modal fade"
+        id="reservation-modal"
+        tabindex="-1"
+        aria-labelledby="detail-title"
+        aria-hidden="true"
+      >
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 class="modal-title fs-5" id="detail-title">
+                Detalle de reserva
+              </h2>
+              <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="modal"
+                aria-label="Cerrar detalle"
+              ></button>
+            </div>
+            <div class="modal-body p-4" id="detail-data"></div>
+          </div>
+        </div>
+      </div>
+      <div
+        class="modal fade"
+        id="cancel-modal"
+        tabindex="-1"
+        aria-labelledby="cancel-title"
+        aria-hidden="true"
+        data-bs-backdrop="static"
+      >
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 class="modal-title fs-5" id="cancel-title">
+                Cancelar reserva
+              </h2>
+              <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="modal"
+                aria-label="Cerrar confirmación"
+              ></button>
+            </div>
+            <div class="modal-body">
+              <p id="cancel-description"></p>
+              <p class="small-note">
+                Esta acción conservará la reserva en tu historial con estado
+                cancelada.
+              </p>
+            </div>
+            <div class="modal-footer">
+              <button
+                type="button"
+                class="btn btn-outline-dark"
+                data-bs-dismiss="modal"
+              >
+                Conservar reserva</button
+              ><button type="button" class="btn btn-danger" id="confirm-cancel">
+                Sí, cancelar reserva
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+    <div id="site-footer"></div>
+    <noscript
+      ><p class="container alert alert-warning">
+        Activa JavaScript para consultar el catálogo y gestionar tus reservas.
+      </p></noscript
+    >
+  </body>
+</html>

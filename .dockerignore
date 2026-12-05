@@ -1,0 +1,10 @@
+# Solo estos archivos forman parte de la imagen del frontend.
+**
+!Dockerfile
+!public/
+!public/**
+!nginx/
+!nginx/default.conf
+**/.env*
+**/*.pem
+**/*.key
