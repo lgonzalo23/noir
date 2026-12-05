@@ -16,7 +16,7 @@ Caso académico del curso Herramientas de Desarrollo.
 
 develop → CI → Pull Request → QA → main → CD
 
-## Backend: persistencia y catálogo
+## Backend: catálogo, autenticación y roles
 
 Requiere un JDK 21 y conexión a Internet en la primera ejecución para descargar
 Maven y las dependencias. No requiere Maven instalado globalmente. Para ejecutar
@@ -24,9 +24,10 @@ la aplicación se requiere MySQL; Docker y Docker Compose permiten iniciarlo loc
 Configurar `JAVA_HOME` con la carpeta del JDK 21 y añadir su directorio `bin` al `PATH`.
 
 Se utiliza Spring Boot 4.2.0, Spring Web MVC, Spring Data JPA, MySQL Connector,
-Bean Validation y Spring Boot Test. El Maven Wrapper oficial 3.3.4 descarga Maven
-3.9.11 automáticamente. El frontend continúa independiente. No hay autenticación,
-Spring Security, Flyway ni endpoints para registrar usuarios o reservas en esta etapa.
+Bean Validation, Spring Security, JJWT 0.13.0 y Spring Boot Test. El Maven Wrapper
+oficial 3.3.4 descarga Maven 3.9.11 automáticamente. El frontend continúa independiente.
+No hay Flyway, OAuth2, recuperación de contraseña, refresh tokens, panel administrativo
+ni endpoints para registrar reservas en esta etapa.
 
 ### Configurar e iniciar MySQL
 
@@ -39,6 +40,18 @@ Copy-Item .env.example .env
 Si `.env` ya existe, conservarlo. Completar `DB_PASSWORD` y `MYSQL_ROOT_PASSWORD`
 con contraseñas locales distintas. El ejemplo no contiene credenciales reales.
 Usar líneas `CLAVE=VALOR`, sin comillas, y mantener `.env` fuera de Git.
+
+Completar también `JWT_SECRET`: Base64 de al menos 32 bytes aleatorios. No hay una
+clave predeterminada; la aplicación no arranca si falta o es insuficiente. Para
+generarla y añadirla a un `.env` existente que todavía no tenga esta variable:
+
+```powershell
+$jwtSecret = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+Add-Content .env "JWT_SECRET=$jwtSecret"
+```
+
+Si `JWT_SECRET` ya existe, actualizar esa línea en lugar de duplicarla. No compartir
+el secreto ni imprimirlo en registros. En Linux/macOS puede generarse con `openssl rand -base64 32`.
 
 ```sh
 docker compose config --quiet
@@ -58,6 +71,13 @@ que esas variables se carguen en su terminal, como se muestra abajo.
 | `DB_PASSWORD` | Contraseña del usuario de aplicación; obligatoria. |
 | `MYSQL_ROOT_PASSWORD` | Contraseña de administración del contenedor; obligatoria. |
 | `DEMO_DATA_ENABLED` | Activa la carga de vehículos de demostración. |
+| `JWT_SECRET` | Secreto Base64 de al menos 32 bytes aleatorios, obligatorio. |
+| `JWT_EXPIRATION_SECONDS` | Duración positiva del token en segundos; por defecto `3600`. |
+| `CORS_ALLOWED_ORIGINS` | Orígenes permitidos separados por comas. Por defecto `http://localhost:5500,http://127.0.0.1:5500`. |
+| `ADMIN_ENABLED` | `true` para crear el administrador inicial solo en perfil `dev`; por defecto `false`. |
+| `ADMIN_NOMBRE` | Nombre del administrador inicial. |
+| `ADMIN_CORREO` | Correo del administrador inicial, requerido si se habilita. |
+| `ADMIN_PASSWORD` | Contraseña inicial de al menos 8 caracteres, requerida si se habilita. |
 
 MySQL 8.4 se publica solo en `127.0.0.1` y guarda los datos en el volumen
 `mysql_data` de Compose. `docker compose down` detiene y retira el contenedor sin
@@ -107,6 +127,71 @@ Respuesta HTTP `200` con contenido JSON:
 
 Este endpoint comprueba que la aplicación responde; no comprueba servicios externos.
 
+### Autenticación JWT y roles
+
+| Petición | Acceso y respuesta |
+|---|---|
+| `POST /api/auth/registro` | Público. Recibe `nombre`, `correo`, `password`; devuelve perfil y HTTP `201`. |
+| `POST /api/auth/login` | Público. Recibe `correo`, `password`; devuelve `token`, `tipo`, `expiresIn` y `usuario`. |
+| `GET /api/auth/perfil` | Requiere `Authorization: Bearer <token>`; devuelve el perfil actual. |
+
+Todos los registros públicos reciben `CLIENTE` y estado activo, aunque se envíen
+otros valores. El correo se guarda en minúsculas y debe ser único. Se valida su
+formato, nombre no vacío y contraseña de al menos 8 caracteres y hasta 72 bytes
+UTF-8 (límite de BCrypt). Las respuestas usan DTO sin contraseña ni hash.
+
+Ejemplo PowerShell con credenciales ficticias para uso local; elegir una contraseña propia:
+
+```powershell
+$datos = @{ nombre = 'Cliente de prueba'; correo = 'cliente@example.test'; password = 'Cambiar-local-123' }
+Invoke-RestMethod 'http://localhost:8080/api/auth/registro' -Method Post `
+    -ContentType 'application/json' -Body ($datos | ConvertTo-Json)
+$login = Invoke-RestMethod 'http://localhost:8080/api/auth/login' -Method Post `
+    -ContentType 'application/json' -Body (@{ correo = $datos.correo; password = $datos.password } | ConvertTo-Json)
+Invoke-RestMethod 'http://localhost:8080/api/auth/perfil' `
+    -Headers @{ Authorization = "Bearer $($login.token)" }
+```
+
+Errores: `400` para datos/JSON inválidos, `401` para credenciales incorrectas,
+usuarios inactivos o tokens ausentes, alterados o expirados, `403` por falta de rol
+y `409` para correo duplicado. Login usa el mismo mensaje para correo inexistente,
+contraseña incorrecta y usuario inactivo. Los errores no incluyen datos sensibles.
+
+La autenticación es stateless: sin sesión, formulario de login ni HTTP Basic.
+JWT usa HS256, emisor `noir-reservas`, ID de usuario, identificador de token y
+expiración. Las contraseñas se guardan con BCrypt. El filtro consulta el usuario
+en cada petición autenticada: cambiar su estado o rol se refleja en los tokens
+existentes. No se guardan roles como fuente de autorización en el token.
+
+`/api/health`, GET del catálogo e imágenes siguen públicos. `/api/admin/**`
+requiere `ADMIN`; todavía no hay controladores administrativos de producción.
+El resto de rutas requiere autenticación. Las pruebas incluyen rutas temporales
+que existen únicamente en el contexto de pruebas para verificar `CLIENTE` y `ADMIN`.
+
+### Administrador inicial de desarrollo
+
+En `.env`, configurar `ADMIN_ENABLED=true`, `ADMIN_NOMBRE`, `ADMIN_CORREO` y
+`ADMIN_PASSWORD`. Cargar las variables y arrancar con el perfil `dev` (predeterminado).
+Si el correo ya corresponde a un administrador, se conserva su hash y no se duplica
+ni se reactiva. Si pertenece a un cliente, el arranque falla sin elevar su rol.
+Cambiar `ADMIN_PASSWORD` no cambia la contraseña de un administrador ya creado.
+Tras crearlo puede dejarse `ADMIN_ENABLED=false` y retirar `ADMIN_PASSWORD` del entorno.
+No se crea un administrador automáticamente en el perfil `test`.
+
+### CORS e integración futura
+
+Configurar orígenes exactos, sin comodines, rutas ni barra final. Para Pages se
+añadiría `https://<usuario>.github.io` (sin `/noir-reservas`); para Azure, el origen
+HTTPS real del frontend. No se habilitan cookies ni credenciales CORS: el cliente
+envía el JWT en `Authorization`. Se admiten GET, POST y OPTIONS y las cabeceras
+Authorization y Content-Type. Las solicitudes preflight se procesan antes de autenticar.
+
+CSRF está desactivado porque la autenticación usa exclusivamente tokens explícitos
+en esa cabecera, sin cookies de sesión. Usar HTTPS al desplegar. El backend no
+almacena el token en el navegador. Para cerrar sesión, el cliente descarta el JWT;
+no hay endpoint de logout ni revocación individual de tokens. Rotar el secreto
+invalida los tokens firmados con el anterior.
+
 ### Catálogo público
 
 | Petición | Resultado |
@@ -136,7 +221,8 @@ Las rutas de imagen son relativas al origen del backend.
 
 En desarrollo se insertan nueve vehículos activos, sin duplicarlos por placa ni
 sobrescribir sus datos al reiniciar. Puede desactivarse con `DEMO_DATA_ENABLED=false`.
-No se crean usuarios ni reservas de demostración.
+No se crean usuarios de catálogo ni reservas de demostración. El administrador
+inicial es independiente y solo se crea si se habilita explícitamente en desarrollo.
 
 | Categoría | Marca y modelo | Placa ficticia | Precio diario | Transmisión |
 |---|---|---|---|---|
@@ -159,7 +245,7 @@ usuario y un vehículo mediante claves foráneas y relaciones `ManyToOne`, sin
 borrados en cascada. Los enums se almacenan como texto: `Rol` (`CLIENTE`, `ADMIN`)
 y `EstadoReserva` (`CONFIRMADA`, `CANCELADA`). Precios e importes usan `BigDecimal`
 y columnas `DECIMAL`; placa y correo tienen restricciones únicas. El campo de
-contraseña está reservado para hashes de la futura etapa de autenticación.
+contraseña almacena exclusivamente hashes BCrypt para usuarios creados por autenticación.
 
 ### Pruebas del backend
 
@@ -183,6 +269,10 @@ Se verifican `/api/health`, listado y detalle del catálogo, filtros, respuestas
 `400`/`404`, exclusión de inactivos, imágenes, carga de datos sin duplicados,
 relaciones persistidas, precisión monetaria, validación y unicidad de placas.
 `verify` también empaqueta el backend. Los tests de persistencia revierten sus cambios.
+Se añaden pruebas de registro, login y perfil, BCrypt, validación y correo duplicado,
+usuarios inactivos, JWT alterado/expirado, permisos por rol, CORS e inicialización
+del administrador. El perfil de pruebas usa una clave JWT pública exclusiva para
+tests y una base H2 independiente por contexto; no necesita secretos de CI.
 
 ### Pruebas Java originales
 

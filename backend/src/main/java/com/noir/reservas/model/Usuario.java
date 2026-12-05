@@ -2,6 +2,7 @@ package com.noir.reservas.model;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
 @Table(name = "usuarios")
@@ -22,7 +23,7 @@ public class Usuario {
     @Column(nullable = false, unique = true, length = 150)
     private String correo;
 
-    // Se almacenará un hash cuando se implemente autenticación; nunca texto plano.
+    // Solo BCrypt; nunca contraseñas en texto plano.
     @NotBlank
     @Size(max = 255)
     @Column(name = "password_hash", nullable = false)
@@ -49,7 +50,9 @@ public class Usuario {
     public Long getId() { return id; }
     public String getNombre() { return nombre; }
     public String getCorreo() { return correo; }
+    @JsonIgnore
     public String getPasswordHash() { return passwordHash; }
     public Rol getRol() { return rol; }
     public boolean isActivo() { return activo; }
+    public void setActivo(boolean activo) { this.activo = activo; }
 }
