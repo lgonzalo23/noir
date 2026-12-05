@@ -864,3 +864,162 @@ backend público se confirmarán en sus etapas correspondientes.
 Referencias oficiales: [workflows reutilizables](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows),
 [Playwright en CI](https://playwright.dev/docs/ci) y
 [Docker Build Push Action](https://github.com/docker/build-push-action).
+
+## Distribución desde GHCR (etapa 8.8)
+
+Esta alternativa ejecuta Noir con las imágenes públicas ya publicadas, **sin
+compilar ni reconstruir el frontend o backend**. Solo requiere Docker Desktop
+(contenedores Linux), Docker Compose, `compose.ghcr.yaml` y la configuración local
+`.env.ghcr`. No requiere Java, Maven, Node.js ni el resto del código fuente para
+utilizar la aplicación. Node.js y Playwright son necesarios únicamente para las
+pruebas E2E opcionales.
+
+| Entorno | Archivo Compose | Proyecto / red | Volumen MySQL | Acceso |
+|---|---|---|---|---|
+| Desarrollo | `compose.yaml` | `noir-reservas` / `noir-reservas_default` | `noir-reservas_mysql_data` externo existente | `http://localhost:8081/` en esta máquina |
+| Distribución GHCR | `compose.ghcr.yaml` | `noir-ghcr` / `noir-ghcr_default` | `noir-ghcr_mysql_data`, independiente | `http://localhost:8082/` |
+
+La distribución no contiene instrucciones `build`. Solo el frontend publica
+`127.0.0.1:8082 → 80`; backend y MySQL usan 8080 y 3306 dentro de su propia red.
+Nginx conserva las rutas `/api/` y las reenvía al backend de este proyecto.
+El perfil `dev` conserva el esquema de desarrollo con `ddl-auto=update`, carga
+los nueve vehículos y crea el administrador inicial configurado sin duplicarlo.
+Este entorno de demostración local no sustituye una configuración de producción.
+
+### Configuración independiente
+
+Comprobar primero que 8082 esté libre. Trabajar en una terminal sin variables
+DB/JWT/ADMIN personales cargadas, porque las variables de la terminal tienen
+prioridad sobre los archivos de entorno de Compose. No usar `.env` ni copiar sus
+credenciales. No establecer otro `COMPOSE_PROJECT_NAME` ni combinar este archivo
+con el Compose de desarrollo.
+
+```powershell
+# Solo si todavía no existe:
+if (-not (Test-Path .env.ghcr)) { Copy-Item .env.ghcr.example .env.ghcr }
+```
+
+Completar `.env.ghcr` con `DB_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `JWT_SECRET` y
+`ADMIN_PASSWORD` independientes. Usar contraseñas aleatorias diferentes y un JWT
+Base64 de al menos 32 bytes aleatorios. Mantener `ADMIN_ENABLED=true`, completar
+`ADMIN_CORREO` y conservar `DEMO_DATA_ENABLED=true` para esta demostración.
+Los valores de ejemplo no son credenciales reales. `.env.ghcr` está excluido por
+las reglas `.env.*` de `.gitignore`; `.env.ghcr.example` sí se versiona.
+
+Comprobación opcional de la exclusión:
+
+```sh
+git check-ignore .env.ghcr
+```
+
+No imprimir ni compartir `docker compose config` completo: contiene las variables
+resueltas. Usar siempre `config --quiet`. Las credenciales de inicialización de
+MySQL no cambian las de una base ya existente al editar el archivo de entorno.
+
+### Descargar e iniciar sin reconstrucción
+
+Las imágenes son públicas y no requieren `docker login` para descargarlas:
+
+```sh
+docker pull ghcr.io/lgonzalo23/noir/frontend-app:latest
+docker pull ghcr.io/lgonzalo23/noir/backend-app:latest
+docker pull mysql:8.4
+docker compose --env-file .env.ghcr -f compose.ghcr.yaml config --quiet
+docker compose --env-file .env.ghcr -f compose.ghcr.yaml up -d --no-build --pull never --wait --wait-timeout 180
+```
+
+`--pull never` demuestra la ejecución con imágenes previamente descargadas; si
+falta alguna, descargarla explícitamente antes. No ejecutar `--build`.
+El nombre de proyecto declarado es `noir-ghcr`; Compose crea:
+
+- `noir-ghcr-frontend-1` y `noir-ghcr-backend-1`, con imágenes GHCR.
+- `noir-ghcr-mysql-1`, con `mysql:8.4`.
+- Red `noir-ghcr_default` y volumen `noir-ghcr_mysql_data`.
+
+Acceder a **`http://localhost:8082/`**. El panel administrativo está en
+`http://localhost:8082/administracion.html`, usando el correo y la contraseña
+que se configuraron exclusivamente en `.env.ghcr`.
+
+```sh
+docker compose --env-file .env.ghcr -f compose.ghcr.yaml ps
+docker compose --env-file .env.ghcr -f compose.ghcr.yaml images
+docker compose --env-file .env.ghcr -f compose.ghcr.yaml logs --tail 100 frontend backend mysql
+```
+
+Salud desde PowerShell:
+
+```powershell
+Invoke-RestMethod http://localhost:8082/api/health
+Invoke-RestMethod http://localhost:8082/api/vehiculos
+```
+
+Los tres servicios tienen healthcheck. Compose espera a MySQL saludable antes
+del backend y al backend saludable antes de iniciar el frontend.
+
+### Etiquetas latest y SHA
+
+`GHCR_TAG` selecciona la misma etiqueta para ambas imágenes. `latest` puede
+avanzar; para repetir una versión concreta usar la etiqueta de su commit:
+
+```dotenv
+GHCR_TAG=sha-a92c712b2437782169c394977e6ba84d448ee51c
+```
+
+Descargar esa versión antes de iniciar con `--pull never`:
+
+```sh
+docker pull ghcr.io/lgonzalo23/noir/frontend-app:sha-a92c712b2437782169c394977e6ba84d448ee51c
+docker pull ghcr.io/lgonzalo23/noir/backend-app:sha-a92c712b2437782169c394977e6ba84d448ee51c
+```
+
+Las imágenes `latest` utilizadas en la verificación de esta etapa declaran
+`org.opencontainers.image.revision=a92c712b2437782169c394977e6ba84d448ee51c`.
+La selección de SHA está preparada en Compose; no implica que se hayan ejecutado
+las pruebas una segunda vez con esa etiqueta. Para consultar revisión y digest:
+
+```sh
+docker image inspect ghcr.io/lgonzalo23/noir/frontend-app:latest --format '{{json .RepoDigests}} {{index .Config.Labels "org.opencontainers.image.revision"}}'
+docker image inspect ghcr.io/lgonzalo23/noir/backend-app:latest --format '{{json .RepoDigests}} {{index .Config.Labels "org.opencontainers.image.revision"}}'
+```
+
+### Persistencia, recreación y detención
+
+El volumen de distribución mantiene usuarios, vehículos y reservas al recrear
+los contenedores. Estos comandos se aplican exclusivamente al proyecto GHCR:
+
+```sh
+# Recrear solo este entorno, conservando sus datos e imágenes:
+docker compose --env-file .env.ghcr -f compose.ghcr.yaml up -d --no-build --pull never --force-recreate --wait --wait-timeout 180
+# Detener sin retirar contenedores:
+docker compose --env-file .env.ghcr -f compose.ghcr.yaml stop
+# Volver a iniciar:
+docker compose --env-file .env.ghcr -f compose.ghcr.yaml up -d --no-build --pull never --wait
+```
+
+No utilizar `down -v`, eliminar volúmenes ni operar sobre el proyecto original.
+El entorno original en 8081 puede permanecer ejecutándose al mismo tiempo.
+
+### Pruebas E2E contra las imágenes publicadas
+
+Desde una copia del repositorio con Node.js de `.node-version`, instalar las
+dependencias fijadas mediante `npm ci` e instalar Chromium como se indica en el
+apartado de pruebas. Cargar únicamente las credenciales del nuevo administrador:
+
+```powershell
+$ghcr = ConvertFrom-StringData (Get-Content .env.ghcr -Raw)
+$env:ADMIN_CORREO = $ghcr.ADMIN_CORREO
+$env:ADMIN_PASSWORD = $ghcr.ADMIN_PASSWORD
+$env:FRONTEND_URL = 'http://localhost:8082'
+$env:API_URL = "$env:FRONTEND_URL/api"
+Remove-Item Env:PLAYWRIGHT_MODULE, Env:PREFIX_URL -ErrorAction SilentlyContinue
+npm.cmd run test:e2e:cliente
+npm.cmd run test:e2e:admin
+```
+
+Ambas suites utilizan la API real por Nginx. Los IDs temporales se guardan en
+`backend/target/frontend-fixtures.json` y `backend/target/admin-fixtures.json`.
+Limpiar exclusivamente esos IDs **dentro del MySQL de `noir-ghcr`**, primero las
+reservas, después los usuarios y finalmente los vehículos temporales. Ejecutar
+SQL siempre con `docker compose --env-file .env.ghcr -f compose.ghcr.yaml exec`;
+no usar el MySQL de desarrollo ni vaciar tablas. Las capturas y los fixtures no
+se versionan. La contraseña inicial del administrador permanece en `.env.ghcr`.
