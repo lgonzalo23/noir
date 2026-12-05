@@ -1,3 +1,15 @@
 spring:
   application:
     name: noir-reservas-backend
+  profiles:
+    default: dev
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:noir_reservas}?connectionTimeZone=America/Lima
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+
+noir:
+  catalogo:
+    demo-enabled: ${DEMO_DATA_ENABLED:false}
