@@ -18,7 +18,7 @@ jobs:
       - name: Instalar JDK
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
 
       - name: Compilar código Java
@@ -26,3 +26,7 @@ jobs:
 
       - name: Ejecutar pruebas
         run: javac -cp out -d out test/*.java && java -ea -cp out ReservaTest
+
+      - name: Ejecutar pruebas del backend
+        working-directory: backend
+        run: sh ./mvnw --batch-mode --no-transfer-progress verify

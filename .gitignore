@@ -2,3 +2,23 @@ out/
 *.class
 .vscode/
 .idea/
+
+# Maven y archivos generados
+target/
+*.log
+
+# Variables de entorno y configuración local sensible
+.env
+.env.*
+!.env.example
+!.env.*.example
+application-local.properties
+application-local.yml
+application-local.yaml
+settings.xml
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
