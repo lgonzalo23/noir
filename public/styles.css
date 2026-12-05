@@ -1,90 +1,322 @@
-* {
-    box-sizing: border-box;
+:root {
+  --ink: #17191c;
+  --muted: #64686d;
+  --surface: #f4f5f5;
+  --bs-body-color: var(--ink);
+  --bs-body-font-family: Arial, Helvetica, sans-serif;
+  --bs-border-radius: 0.7rem;
+  --bs-border-color: #dedfe1;
 }
-
 body {
-    margin: 0;
-    min-height: 100vh;
-    font-family: Arial, sans-serif;
-    background: #111;
-    color: #f5f5f5;
-    display: grid;
-    place-items: center;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
 }
-
-.contenedor {
-    width: 100%;
-    max-width: 520px;
-    padding: 24px;
+main {
+  flex: 1;
 }
-
-.tarjeta {
-    background: #1b1b1b;
-    border: 1px solid #333;
-    border-radius: 16px;
-    padding: 28px;
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+a {
+  color: inherit;
 }
-
-h1 {
-    margin: 0;
-    font-size: 42px;
-    letter-spacing: 6px;
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid #737b87;
+  outline-offset: 4px;
 }
-
-.subtitulo {
-    margin-top: 6px;
-    margin-bottom: 24px;
-    color: #bdbdbd;
+.brand {
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-decoration: none;
 }
-
-form {
-    display: grid;
-    gap: 12px;
+.eyebrow {
+  font-size: 0.72rem;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--muted);
 }
-
-label {
-    font-size: 14px;
-    color: #d7d7d7;
+.navbar {
+  min-height: 88px;
 }
-
-input,
-select,
-button {
-    width: 100%;
-    padding: 12px;
-    border-radius: 10px;
-    border: 1px solid #444;
-    font: inherit;
+.nav-link {
+  font-size: 0.9rem;
 }
-
-input,
-select {
-    background: #242424;
-    color: #fff;
+.nav-link.active {
+  font-weight: 700;
 }
-
-button {
-    margin-top: 8px;
-    border: 0;
-    background: #fff;
-    color: #111;
-    font-weight: 700;
-    cursor: pointer;
+.btn {
+  font-weight: 600;
+  padding: 0.75rem 1.2rem;
 }
-
-button:hover {
-    opacity: 0.9;
+.btn-dark {
+  --bs-btn-bg: #17191c;
+  --bs-btn-border-color: #17191c;
 }
-
-.resultado {
-    margin-top: 20px;
-    padding: 16px;
-    border-radius: 10px;
-    background: #242424;
-    line-height: 1.6;
+.hero {
+  background: var(--surface);
+  padding: 72px 0;
 }
-
-.oculto {
-    display: none;
+.hero h1 {
+  font-size: clamp(2.6rem, 5vw, 4.8rem);
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.065em;
+}
+.hero h1 em {
+  font-family: Georgia, serif;
+  font-weight: 400;
+}
+.hero-photo {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.35;
+  object-fit: cover;
+  border-radius: 1rem;
+}
+.hero-figure {
+  position: relative;
+}
+.hero-caption {
+  background: #fff;
+  border-radius: 0.7rem;
+  padding: 1rem 1.2rem;
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  right: 18px;
+  box-shadow: 0 8px 32px #0001;
+}
+.section-pad {
+  padding: 72px 0;
+}
+.section-title {
+  font-size: clamp(1.9rem, 3vw, 2.65rem);
+  letter-spacing: -0.04em;
+  font-weight: 600;
+}
+.vehicle-card {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 1rem;
+  overflow: hidden;
+  height: 100%;
+  background: white;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.vehicle-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 30px #0000000c;
+}
+.vehicle-photo {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.6;
+  object-fit: contain;
+  background: #fff;
+}
+.vehicle-card h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.vehicle-meta {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.price {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.category-tag {
+  background: var(--surface);
+  padding: 0.35rem 0.65rem;
+  border-radius: 2rem;
+  font-size: 0.72rem;
+}
+.soft-section {
+  background: var(--surface);
+}
+.benefit-icon {
+  font-size: 1.5rem;
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 50%;
+  margin-bottom: 1.4rem;
+}
+.page-heading {
+  padding: 48px 0 32px;
+}
+.page-heading h1 {
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  font-size: clamp(2.2rem, 4vw, 3.2rem);
+}
+.form-panel {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 1rem;
+  background: #fff;
+  padding: clamp(1.3rem, 4vw, 2.5rem);
+}
+.auth-shell {
+  max-width: 500px;
+  margin: 48px auto 72px;
+}
+.form-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.form-control,
+.form-select {
+  padding: 0.75rem;
+}
+.form-control:focus,
+.form-select:focus {
+  border-color: #666;
+  box-shadow: 0 0 0 0.2rem #00000010;
+}
+.state-box {
+  padding: 3rem 1.5rem;
+  text-align: center;
+  background: var(--surface);
+  border-radius: 0.8rem;
+}
+.text-secondary {
+  color: var(--muted) !important;
+}
+.noir-footer {
+  background: #17191c;
+  color: #e0e1e2;
+  padding: 46px 0 24px;
+}
+.noir-footer a {
+  color: #c8cacf;
+}
+.reservation-card {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 1rem;
+  padding: 1.2rem;
+}
+.profile-avatar {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.profile-shell {
+  max-width: 620px;
+  margin-inline: auto;
+}
+.reservation-photo {
+  width: 118px;
+  height: 78px;
+  object-fit: contain;
+  background: #fff;
+  flex-shrink: 0;
+}
+.reservation-vehicle {
+  min-width: 0;
+}
+.summary-list .badge {
+  font-size: 0.8rem;
+}
+.summary-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 0.8rem;
+}
+.summary-list dt {
+  font-weight: 400;
+  color: var(--muted);
+}
+.summary-list dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.small-note {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -70px;
+  background: #fff;
+  padding: 12px;
+  z-index: 2000;
+}
+.skip-link:focus {
+  top: 12px;
+}
+.modal-content {
+  border-radius: 1rem;
+}
+.photo-unavailable {
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  background: #eee;
+  color: #555;
+}
+.notice:empty {
+  display: none;
+}
+.hero-meta {
+  border-top: 1px solid #ddd;
+  margin-top: 2rem;
+  padding-top: 1.3rem;
+}
+.credit-row {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid #ddd;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .hero {
+    padding: 40px 0;
+  }
+  .section-pad {
+    padding: 44px 0;
+  }
+  .navbar {
+    min-height: 76px;
+  }
+  .hero-figure {
+    margin-top: 1rem;
+  }
+  .page-heading {
+    padding-top: 32px;
+  }
+  .auth-shell {
+    margin: 28px auto 48px;
+  }
+  .hero-caption {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+  }
+  .reservation-card {
+    padding: 1.1rem;
+  }
+  .reservation-photo {
+    width: 88px;
+    height: 65px;
+  }
+  .reservation-vehicle h2 {
+    font-size: 1.05rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Noir: catálogo de vehículos, cotización y reservas en línea."
+    />
+    <title>Acceso administrativo | Noir</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css" />
+    <link
+      rel="stylesheet"
+      href="vendor/bootstrap-icons/bootstrap-icons.min.css"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+    <script type="module" src="js/perfil.js"></script>
+  </head>
+  <body data-page="administracion">
+    <a class="skip-link" href="#contenido">Ir al contenido</a>
+    <header id="site-header"></header>
+    <div
+      id="global-notice"
+      class="container notice mt-3"
+      aria-live="polite"
+    ></div>
+    <main id="contenido">
+      <div class="container pb-5">
+        <header class="page-heading">
+          <p class="eyebrow">Tu espacio Noir</p>
+          <h1>Acceso administrativo</h1>
+          <p class="text-secondary">Información de tu cuenta.</p>
+        </header>
+        <div class="row">
+          <section class="col-lg-7">
+            <div id="admin-message" aria-live="polite"></div>
+            <div class="form-panel">
+              <div id="profile-data" aria-live="polite">
+                <p role="status">Consultando tu perfil…</p>
+              </div>
+              <button
+                id="profile-logout"
+                type="button"
+                class="btn btn-outline-dark mt-4"
+              >
+                Cerrar sesión
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <div id="site-footer"></div>
+    <noscript
+      ><p class="container alert alert-warning">
+        Activa JavaScript para consultar el catálogo y gestionar tus reservas.
+      </p></noscript
+    >
+  </body>
+</html>

@@ -1,38 +1,142 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Noir - Reservas de Vehículos</title>
-    <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-    <main class="contenedor">
-        <section class="tarjeta">
-            <h1>NOIR</h1>
-            <p class="subtitulo">Sistema de Reservas de Vehículos</p>
-
-            <form id="reservaForm">
-                <label for="vehiculo">Vehículo</label>
-                <select id="vehiculo">
-                    <option value="200">Toyota Corolla - S/ 200 por día</option>
-                    <option value="250">Hyundai Tucson - S/ 250 por día</option>
-                    <option value="300">Mazda CX-5 - S/ 300 por día</option>
-                </select>
-
-                <label for="fechaInicio">Fecha de inicio</label>
-                <input type="date" id="fechaInicio" required>
-
-                <label for="fechaFin">Fecha de fin</label>
-                <input type="date" id="fechaFin" required>
-
-                <button type="submit">Calcular reserva</button>
-            </form>
-
-            <div id="resultado" class="resultado oculto"></div>
-        </section>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Noir: catálogo de vehículos, cotización y reservas en línea."
+    />
+    <title>Tu próximo destino | Noir</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css" />
+    <link
+      rel="stylesheet"
+      href="vendor/bootstrap-icons/bootstrap-icons.min.css"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+    <script type="module" src="js/inicio.js"></script>
+  </head>
+  <body data-page="">
+    <a class="skip-link" href="#contenido">Ir al contenido</a>
+    <header id="site-header"></header>
+    <div
+      id="global-notice"
+      class="container notice mt-3"
+      aria-live="polite"
+    ></div>
+    <main id="contenido">
+      <section class="hero">
+        <div class="container">
+          <div class="row align-items-center g-4 g-lg-5">
+            <div class="col-lg-6">
+              <p class="eyebrow mb-4">NOIR / Alquiler de vehículos</p>
+              <h1>Tu próximo destino<br />empieza <em>aquí.</em></h1>
+              <p class="text-secondary fs-5 mt-4 mb-4 col-xl-10">
+                La libertad de elegir cómo moverte. Encuentra el vehículo que
+                acompaña tus planes y reserva a tu ritmo.
+              </p>
+              <a class="btn btn-dark" href="catalogo.html"
+                >Explorar vehículos
+                <i class="bi bi-arrow-up-right ms-3" aria-hidden="true"></i
+              ></a>
+              <div class="hero-meta d-flex gap-4 small text-secondary">
+                <span
+                  ><i class="bi bi-check2 me-1" aria-hidden="true"></i>Tarifas
+                  por día</span
+                ><span
+                  ><i class="bi bi-check2 me-1" aria-hidden="true"></i>Reserva
+                  en línea</span
+                >
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <figure class="hero-figure mb-0">
+                <img
+                  src="img/portada-carretera.jpg"
+                  class="hero-photo"
+                  alt="Porsche gris circulando por una carretera, fotografía de presentación Noir"
+                  width="1000"
+                  height="740"
+                  fetchpriority="high"
+                />
+                <figcaption
+                  class="hero-caption d-flex justify-content-between align-items-center"
+                >
+                  <div>
+                    <span class="eyebrow">El camino es tuyo</span>
+                    <p class="fw-semibold mb-0 mt-1">
+                      Encuentra tu próxima experiencia.
+                    </p>
+                  </div>
+                  <i class="bi bi-arrow-up-right fs-4" aria-hidden="true"></i>
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="section-pad">
+        <div class="container">
+          <div
+            class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4"
+          >
+            <div>
+              <p class="eyebrow">Nuestra selección</p>
+              <h2 class="section-title mb-0">Un vehículo para cada plan.</h2>
+            </div>
+            <a
+              href="catalogo.html"
+              class="text-decoration-none fw-semibold small"
+              >Ver todo el catálogo
+              <i class="bi bi-arrow-right ms-2" aria-hidden="true"></i
+            ></a>
+          </div>
+          <div id="featured" class="row g-4" aria-live="polite"></div>
+        </div>
+      </section>
+      <section class="soft-section section-pad">
+        <div class="container">
+          <p class="eyebrow">Así de sencillo</p>
+          <h2 class="section-title mb-5">Menos pasos. Más camino.</h2>
+          <div class="row g-4 g-md-5">
+            <div class="col-md-4">
+              <i class="bi bi-car-front benefit-icon" aria-hidden="true"></i>
+              <h3 class="h5">Elige tu vehículo</h3>
+              <p class="text-secondary mb-0">
+                Compara sedanes, SUV y pickups. Filtra por marca, categoría y
+                tarifa diaria.
+              </p>
+            </div>
+            <div class="col-md-4">
+              <i
+                class="bi bi-calendar2-check benefit-icon"
+                aria-hidden="true"
+              ></i>
+              <h3 class="h5">Conoce el costo</h3>
+              <p class="text-secondary mb-0">
+                Selecciona tus fechas y consulta disponibilidad e importe antes
+                de reservar.
+              </p>
+            </div>
+            <div class="col-md-4">
+              <i class="bi bi-person-check benefit-icon" aria-hidden="true"></i>
+              <h3 class="h5">Gestiona tu reserva</h3>
+              <p class="text-secondary mb-0">
+                Consulta tus reservas desde tu cuenta y cancela cuando las
+                condiciones lo permitan.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
-
-    <script src="script.js"></script>
-</body>
+    <div id="site-footer"></div>
+    <noscript
+      ><p class="container alert alert-warning">
+        Activa JavaScript para consultar el catálogo y gestionar tus reservas.
+      </p></noscript
+    >
+  </body>
 </html>

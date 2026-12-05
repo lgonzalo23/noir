@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Noir: catálogo de vehículos, cotización y reservas en línea."
+    />
+    <title>Bienvenido de nuevo | Noir</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css" />
+    <link
+      rel="stylesheet"
+      href="vendor/bootstrap-icons/bootstrap-icons.min.css"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+    <script type="module" src="js/auth.js"></script>
+  </head>
+  <body data-page="login">
+    <a class="skip-link" href="#contenido">Ir al contenido</a>
+    <header id="site-header"></header>
+    <div
+      id="global-notice"
+      class="container notice mt-3"
+      aria-live="polite"
+    ></div>
+    <main id="contenido">
+      <div class="container">
+        <section class="auth-shell">
+          <p class="eyebrow text-center">Tu cuenta Noir</p>
+          <h1 class="h2 text-center fw-semibold mb-2">Bienvenido de nuevo</h1>
+          <p class="text-center text-secondary mb-4">
+            Tus planes y tus reservas, en un solo lugar.
+          </p>
+          <div class="form-panel">
+            <div id="form-notice" aria-live="polite"></div>
+            <form id="auth-form">
+              <div class="mb-3">
+                <label for="correo" class="form-label">Correo electrónico</label
+                ><input
+                  class="form-control"
+                  id="correo"
+                  name="correo"
+                  type="email"
+                  autocomplete="email"
+                  required
+                  maxlength="150"
+                  placeholder="tu@correo.com"
+                />
+              </div>
+              <div class="mb-3">
+                <label for="password" class="form-label">Contraseña</label
+                ><input
+                  class="form-control"
+                  id="password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  required
+                  maxlength="72"
+                />
+              </div>
+              <button type="submit" class="btn btn-dark w-100">
+                Iniciar sesión
+              </button>
+            </form>
+            <p class="text-center small mt-4 mb-0">
+              ¿Primera vez en Noir?
+              <a id="auth-switch" href="registro.html" class="fw-semibold"
+                >Crea una cuenta</a
+              >
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
+    <div id="site-footer"></div>
+    <noscript
+      ><p class="container alert alert-warning">
+        Activa JavaScript para consultar el catálogo y gestionar tus reservas.
+      </p></noscript
+    >
+  </body>
+</html>

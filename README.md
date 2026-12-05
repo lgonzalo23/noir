@@ -6,7 +6,8 @@ Caso académico del curso Herramientas de Desarrollo.
 
 - `src/`: programa Java del módulo de reservas.
 - `test/`: pruebas automáticas.
-- `public/`: frontend estático para el despliegue.
+- `public/`: frontend HTML5, Bootstrap 5, Bootstrap Icons y JavaScript modular.
+- `tests/`: prueba de navegador y servidor auxiliar del frontend.
 - `backend/`: API Spring Boot con Java 21 y Maven Wrapper.
 - `compose.yaml`: MySQL local con volumen persistente.
 - `.env.example`: variables de ejemplo; copiar a `.env` para uso local.
@@ -25,7 +26,8 @@ Configurar `JAVA_HOME` con la carpeta del JDK 21 y añadir su directorio `bin` a
 
 Se utiliza Spring Boot 4.2.0, Spring Web MVC, Spring Data JPA, MySQL Connector,
 Bean Validation, Spring Security, JJWT 0.13.0 y Spring Boot Test. El Maven Wrapper
-oficial 3.3.4 descarga Maven 3.9.11 automáticamente. El frontend continúa independiente.
+oficial 3.3.4 descarga Maven 3.9.11 automáticamente. El frontend consume la API REST
+mediante `fetch`, sin frameworks de frontend ni proceso de compilación.
 No hay Flyway, OAuth2, recuperación de contraseña, refresh tokens, panel administrativo
 ni alquileres, devoluciones, pagos o multas en esta etapa.
 
@@ -236,9 +238,19 @@ inicial es independiente y solo se crea si se habilita explícitamente en desarr
 | Pickup | Ford Ranger | DEMO-008 | S/ 350.00 | Automática |
 | Pickup | Nissan Frontier | DEMO-009 | S/ 310.00 | Manual |
 
-Cada categoría utiliza una ilustración SVG local compartida, creada para este
-proyecto y servida desde `/images/vehiculos/`. Son imágenes ilustrativas, no fotos
-de modelos concretos. No se modifica el frontend en esta etapa.
+El frontend utiliza nueve fotografías locales de los modelos concretos, obtenidas
+de Wikimedia Commons con licencias de reutilización verificadas. Créditos, autores,
+enlaces originales y licencias están en `public/img/creditos.json` y se muestran
+en `creditos.html`. Se conservan las licencias originales de cada imagen y se
+realiza únicamente su encuadre visual mediante CSS. Año, versión y color son
+referenciales. `public/js/images.js` asocia cada modelo de la API con su fotografía;
+no contiene vehículos ni precios simulados. Las ilustraciones anteriores del backend
+se conservan por compatibilidad, pero no se usan para presentar los nueve modelos.
+
+La portada utiliza una fotografía de un Porsche 718 Cayman en carretera, de Kahl
+Orr, obtenida de Unsplash bajo su licencia de uso. Su fuente, autor y licencia
+también están en `public/img/creditos.json` y en la página de créditos. Es una
+imagen de presentación; no representa una incorporación al catálogo.
 
 Las entidades son `Usuario`, `Vehiculo` y `Reserva`. Cada reserva referencia un
 usuario y un vehículo mediante claves foráneas y relaciones `ManyToOne`, sin
@@ -353,6 +365,109 @@ fechas, vehículos, solapamientos, periodos consecutivos, cancelación, propieda
 roles y dos solicitudes HTTP concurrentes (una `201` y otra `409`, con una sola
 reserva persistida). Su reloj fijo verifica también el límite entre el día UTC
 y el día de Lima. Las pruebas anteriores permanecen sin modificaciones.
+
+## Frontend: ejecución local e integración
+
+Las pantallas se encuentran directamente en `public/`, con enlaces relativos
+compatibles con una subruta de proyecto de GitHub Pages:
+
+- `index.html`: presentación, destacados de la API, beneficios y navegación.
+- `catalogo.html`: catálogo real con filtros por marca, categoría y precio.
+- `registro.html` y `login.html`: registro e inicio de sesión.
+- `perfil.html`: datos de la identidad autenticada y cierre de sesión.
+- `reservar.html`: selección de vehículo y fechas, cotización pública y confirmación.
+- `mis-reservas.html`: historial, detalle y cancelación con confirmación previa.
+- `administracion.html`: acceso preparado para ADMIN, sin panel de gestión.
+- `creditos.html`: autoría y licencias de las fotografías.
+
+Bootstrap 5.3.8, Bootstrap Icons 1.13.1 y sus fuentes se sirven desde `public/vendor/`.
+Sus licencias MIT están incluidas. La interfaz no requiere CDN ni npm para funcionar.
+`styles.css` añade la identidad visual y ajustes de presentación; el diseño adaptable
+utiliza la rejilla y componentes de Bootstrap.
+
+### Iniciar MySQL, backend y frontend
+
+En una terminal PowerShell, desde la raíz, con `.env` ya configurado:
+
+```powershell
+docker compose up -d --wait mysql
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^([A-Z_][A-Z0-9_]*)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process')
+    }
+}
+$env:CORS_ALLOWED_ORIGINS = 'http://localhost:5500,http://127.0.0.1:5500'
+cd backend
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.arguments=--server.port=18080'
+```
+
+La integración local del frontend utiliza **18080** para evitar conflictos con
+otros servicios en 8080. Los ejemplos de API de los apartados anteriores usan
+el puerto predeterminado del backend (8080); sustituirlo por 18080 en este modo.
+También puede ejecutarse el JAR generado por `verify` con `--server.port=18080`.
+
+En otra terminal, desde la raíz:
+
+```powershell
+python tests/serve-frontend.py
+```
+
+Abrir `http://127.0.0.1:5500/`. El servidor auxiliar también sirve
+`http://127.0.0.1:5500/noir-reservas/` para verificar las rutas de proyecto.
+Como alternativa, `python -m http.server 5500 --bind 127.0.0.1 --directory public`
+sirve la raíz. Usar HTTP; abrir los HTML mediante `file://` no permite la integración
+con módulos JavaScript y la API. Detener cada servidor con `Ctrl+C`.
+
+### Configuración de la API y sesiones
+
+`public/js/config.js` es el único punto para configurar el backend:
+
+- Local: `LOCAL_BACKEND_PORT = 18080`; cambiarlo si se usa otro puerto.
+- GitHub Pages: establecer `BACKEND_URL` en la URL HTTPS real del backend seguida
+  de `/api`, y autorizar el origen de Pages en `CORS_ALLOWED_ORIGINS` del backend.
+  Sin esta configuración, Pages muestra un error de conexión explicativo; no hay
+  datos simulados ni una URL de producción inventada.
+- Docker/Azure con proxy inverso: establecer `BACKEND_URL = '/api'`. El proxy
+  deberá reenviar `/api` al backend conservando la ruta. El Dockerfile y los
+  workflows no se modifican en esta etapa; no se da por configurado ese proxy.
+
+`api.js` centraliza las peticiones, tiempos de espera y errores HTTP. `session.js`
+guarda solo el JWT y su expiración en `sessionStorage`, envía el token en
+`Authorization: Bearer` y lo elimina al cerrar sesión o expirar. El perfil y rol
+se consultan al servidor; las restricciones reales siguen en Spring Security.
+No se guardan contraseñas ni se utiliza `localStorage` para datos del sistema.
+El inicio de sesión conserva vehículo y fechas de una cotización pública y exige
+volver a cotizar antes de confirmar. Cambiar los datos invalida la cotización.
+Los datos externos se insertan con nodos DOM y `textContent`; `innerHTML` se usa
+únicamente para las plantillas estáticas de navbar y footer.
+
+### Prueba de navegador con servicios reales
+
+Requiere Node.js, MySQL, backend y frontend locales en ejecución. Playwright es
+una herramienta de pruebas opcional, no una dependencia de la aplicación:
+
+```powershell
+npm.cmd install --prefix backend/target/browser-tests --no-save playwright
+node backend/target/browser-tests/node_modules/playwright/cli.js install chromium
+$env:PLAYWRIGHT_MODULE = (Resolve-Path backend/target/browser-tests/node_modules/playwright).Path
+$env:PREFIX_URL = 'http://127.0.0.1:5500/noir-reservas'
+node tests/frontend.e2e.cjs
+```
+
+La prueba crea una cuenta local con correo `navegador-<UUID>@example.test`, registra
+y cancela una reserva real. No imprime ni guarda su contraseña o JWT. Los IDs de
+los datos de prueba quedan en `backend/target/frontend-fixtures.json`, ignorado por
+Git, para permitir su identificación y limpieza posterior. No ejecutar contra
+una base de producción. Si `ADMIN_CORREO` y `ADMIN_PASSWORD` están cargados en la
+terminal, también verifica la navegación de administrador; de lo contrario omite
+esa comprobación. Admite `FRONTEND_URL` y `API_URL` para otros puertos.
+
+Se comprueban el flujo completo, filtros, imágenes locales, errores de red,
+sesión expirada/JWT inválido, confirmación antes de cancelar y ausencia de
+desbordamiento horizontal en 390, 768 y 1440 píxeles. Las capturas se generan en
+`backend/target/frontend-*.png`. La simulación de error de transporte no reemplaza
+los datos de la API. La subruta local verifica enlaces y recursos; no sustituye
+un despliegue y prueba reales en GitHub Pages o Azure.
 
 ### Pruebas Java originales
 

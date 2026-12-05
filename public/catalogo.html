@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Noir: catálogo de vehículos, cotización y reservas en línea."
+    />
+    <title>Nuestros vehículos | Noir</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css" />
+    <link
+      rel="stylesheet"
+      href="vendor/bootstrap-icons/bootstrap-icons.min.css"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+    <script type="module" src="js/catalogo.js"></script>
+  </head>
+  <body data-page="">
+    <a class="skip-link" href="#contenido">Ir al contenido</a>
+    <header id="site-header"></header>
+    <div
+      id="global-notice"
+      class="container notice mt-3"
+      aria-live="polite"
+    ></div>
+    <main id="contenido">
+      <div class="container pb-5">
+        <header class="page-heading">
+          <p class="eyebrow">La flota Noir</p>
+          <h1>Encuentra tu forma de ir.</h1>
+          <p class="text-secondary">
+            Nueve modelos. Distintos caminos. Una elección a tu medida.
+          </p>
+        </header>
+        <form id="filters" class="form-panel mb-4">
+          <div class="row g-3 align-items-end">
+            <div class="col-sm-6 col-lg-3">
+              <label for="marca" class="form-label">Marca</label
+              ><select name="marca" id="marca" class="form-select">
+                <option value="">Todas las marcas</option>
+              </select>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+              <label for="categoria" class="form-label">Categoría</label
+              ><select id="categoria" name="categoria" class="form-select">
+                <option value="">Todas las categorías</option>
+                <option>Sedán</option>
+                <option>SUV</option>
+                <option>Pickup</option>
+              </select>
+            </div>
+            <div class="col-6 col-lg-2">
+              <label for="precioMin" class="form-label"
+                >Desde (S/ por día)</label
+              ><input
+                id="precioMin"
+                name="precioMin"
+                class="form-control"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Sin mínimo"
+              />
+            </div>
+            <div class="col-6 col-lg-2">
+              <label for="precioMax" class="form-label"
+                >Hasta (S/ por día)</label
+              ><input
+                id="precioMax"
+                name="precioMax"
+                class="form-control"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Sin máximo"
+              />
+            </div>
+            <div class="col-lg-2 d-flex gap-2">
+              <button type="submit" class="btn btn-dark flex-grow-1">
+                Filtrar</button
+              ><button
+                type="reset"
+                class="btn btn-outline-secondary"
+                aria-label="Limpiar filtros"
+              >
+                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+        </form>
+        <p id="vehicle-count" class="small text-secondary" role="status"></p>
+        <div id="vehicles" class="row g-4" aria-live="polite"></div>
+        <p class="small-note mt-4">
+          Fotografías referenciales del modelo; el color, año y equipamiento
+          pueden variar. Precios diarios en soles.
+        </p>
+      </div>
+    </main>
+    <div id="site-footer"></div>
+    <noscript
+      ><p class="container alert alert-warning">
+        Activa JavaScript para consultar el catálogo y gestionar tus reservas.
+      </p></noscript
+    >
+  </body>
+</html>
