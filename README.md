@@ -136,6 +136,8 @@ que no impidieron su ejecución. La configuración detallada está en la guía t
 
 ## 10. Documentación y enlaces del proyecto
 
+- [Manual de usuario de GitHub](docs/MANUAL_USUARIO_GITHUB.md): procedimientos de
+  control de versiones, planificación, integración y publicación del proyecto.
 - [Documentación técnica](docs/DOCUMENTACION_TECNICA.md): configuración, endpoints,
   reglas de negocio, pruebas, Docker, GHCR y detalles de despliegue.
 - [Repositorio en GitHub](https://github.com/lgonzalo23/noir).
