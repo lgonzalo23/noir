@@ -1,0 +1,69 @@
+name: noir-ghcr
+
+services:
+  frontend:
+    image: ghcr.io/lgonzalo23/noir/frontend-app:${GHCR_TAG:-latest}
+    environment:
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8082}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+  backend:
+    image: ghcr.io/lgonzalo23/noir/backend-app:${GHCR_TAG:-latest}
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-noir_ghcr}
+      DB_USER: ${DB_USER:-noir_ghcr}
+      DB_PASSWORD: ${DB_PASSWORD:?Completar DB_PASSWORD en .env.ghcr}
+      JWT_SECRET: ${JWT_SECRET:?Completar JWT_SECRET en .env.ghcr}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-3600}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8082,http://127.0.0.1:8082}
+      DEMO_DATA_ENABLED: ${DEMO_DATA_ENABLED:-true}
+      ADMIN_ENABLED: ${ADMIN_ENABLED:-true}
+      ADMIN_NOMBRE: ${ADMIN_NOMBRE:-Administrador GHCR}
+      ADMIN_CORREO: ${ADMIN_CORREO:?Completar ADMIN_CORREO en .env.ghcr}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Completar ADMIN_PASSWORD en .env.ghcr}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 40s
+    restart: unless-stopped
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-noir_ghcr}
+      MYSQL_USER: ${DB_USER:-noir_ghcr}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Completar DB_PASSWORD en .env.ghcr}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Completar MYSQL_ROOT_PASSWORD en .env.ghcr}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u\"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+
+# Red privada compartida; Compose genera noir-ghcr_default.
+networks:
+  default:
